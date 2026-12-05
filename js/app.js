@@ -4,7 +4,7 @@
 
   var app = document.getElementById("app");
   var V = window.PreopValidate;
-  var DATA = window.PREOP;
+  var DATA = null; // set once data/patients.js has loaded (see start())
 
   /* ---------------- helpers ---------------- */
 
@@ -452,21 +452,32 @@
     }
   }
 
-  var lastHash = location.hash;
-  window.addEventListener("hashchange", function () {
-    var leavingList = !/^#\/patient\//.test(lastHash);
-    var goingToPatient = /^#\/patient\//.test(location.hash);
-    if (leavingList && goingToPatient) {
-      state.listScroll = window.scrollY;
-      state.fromList = true;
-    } else if (!goingToPatient) {
-      state.fromList = false;
-    }
-    lastHash = location.hash;
-    route();
-  });
+  function start() {
+    DATA = window.PREOP || null;
+    if (V && DATA) check = V.validateAll(DATA, CHECK_OPTS);
+    if (check && check.errors.length && window.console) console.warn("Data check problems:", check.errors);
 
-  if (V && DATA) check = V.validateAll(DATA, CHECK_OPTS);
-  if (check && check.errors.length && window.console) console.warn("Data check problems:", check.errors);
-  route();
+    var lastHash = location.hash;
+    window.addEventListener("hashchange", function () {
+      var leavingList = !/^#\/patient\//.test(lastHash);
+      var goingToPatient = /^#\/patient\//.test(location.hash);
+      if (leavingList && goingToPatient) {
+        state.listScroll = window.scrollY;
+        state.fromList = true;
+      } else if (!goingToPatient) {
+        state.fromList = false;
+      }
+      lastHash = location.hash;
+      route();
+    });
+    route();
+  }
+
+  // Patient data is downloaded fresh on every visit (a unique address each time), so a
+  // corrected value is never hidden behind a copy the phone saved earlier.
+  var dataScript = document.createElement("script");
+  dataScript.src = "data/patients.js?v=" + Date.now();
+  dataScript.onload = start;
+  dataScript.onerror = renderLoadError;
+  document.head.appendChild(dataScript);
 })();

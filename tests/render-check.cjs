@@ -41,7 +41,10 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    let dataUrl = "";
+    page.on("request", (r) => { if (r.url().includes("/data/patients.js")) dataUrl = r.url(); });
     await page.goto(base, { waitUntil: "networkidle" });
+    if (!/\/data\/patients\.js\?v=\d+$/.test(dataUrl)) fail(`${width}px: patient data was not requested with a fresh address (${dataUrl})`);
 
     const cards = await page.$$eval(".pcard", (els) => els.map((e) => e.getAttribute("href")));
     if (cards.length !== DATA.patients.length) fail(`${width}px: ${cards.length} cards for ${DATA.patients.length} patients`);
@@ -115,7 +118,7 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
 
   // A broken record must show the red warning; a missing photo must fall back to the avatar.
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
-  await page.route("**/data/patients.js", async (route) => {
+  await page.route("**/data/patients.js*", async (route) => {
     const body = fs.readFileSync(path.join(root, "data/patients.js"), "utf8")
       .replace('result: "16.2", unit: "g/dL",    ref: ["12.0", "16.0"], flag: "High"', 'result: "16.2", unit: "g/dL",    ref: ["12.0", "16.0"], flag: "Normal"')
       .replace(/photo: "[^"]*"/, 'photo: "photos/missing.jpg"');

@@ -22,6 +22,8 @@ What is checked:
 - The displayed name must be Arabic script.
 - A photo must exist if one is listed.
 
+Patient data is downloaded fresh every time the app opens, so a phone never shows an outdated copy after a correction.
+
 Results are stored as text (`"7.80"`, `"12.0"`) so they appear exactly as printed in the report. Dates are shown as `03 Dec 2026` so they cannot be confused with the US format.
 
 ## Adding a patient
