@@ -377,6 +377,7 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 .btn {
   display: inline-flex; align-items: center; min-height: 40px; margin-top: 1.6rem; padding: 0 18px; border-radius: 10px;
   background: var(--navy-900); color: #fff; font-weight: 600; font-size: 14px;
+  border: 0; cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -45,6 +45,11 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html manifest.webmanifest css js data assets photos _site/
+      - name: Tie the page to this version of its code
+        run: |
+          sed -i "s/?v=BUILD/?v=${GITHUB_SHA}/g" _site/index.html
+          test "$(grep -c "?v=${GITHUB_SHA}" _site/index.html)" -eq 3
+          ! grep -q "v=BUILD" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
