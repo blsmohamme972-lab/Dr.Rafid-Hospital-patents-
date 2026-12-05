@@ -420,7 +420,9 @@
         '<span class="state-ico">' + I.alert + "</span>" +
         "<h1>Patient data could not be loaded</h1>" +
         "<p>Please reload the page. If this persists, contact the coordinator.</p>" +
+        '<button class="btn" id="reload" type="button">Reload</button>' +
       "</main>";
+    document.getElementById("reload").addEventListener("click", function () { location.reload(); });
   }
 
   function footerHtml(passed) {
