@@ -1,0 +1,211 @@
+/*
+ * Data integrity checks. Shared by the app (runs on every patient page) and by
+ * scripts/validate.mjs (runs in GitHub Actions before anything is published).
+ * A record that fails any check is shown with a red warning, never silently.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.PreopValidate = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var SEXES = ["Male", "Female"];
+  var FLAGS = ["High", "Low", "Normal"];
+  var PRIORITIES = ["Critical", "Important", "Noteworthy", "Minor"];
+  var SECTION_TYPES = ["echo", "labs", "notes"];
+  var ICONS = ["heart", "drop", "flask", "wave", "scan"];
+  var DECIMAL = /^\d+(\.\d+)?$/;
+  // Arabic letters (incl. Persian/Kurdish forms) and harakat, words separated by single spaces.
+  var ARABIC_NAME = /^[\u0621-\u0652\u0671-\u06D3]+( [\u0621-\u0652\u0671-\u06D3]+)*$/;
+  var DIGITS = /^\d+$/;
+
+  function isStr(v) { return typeof v === "string"; }
+  function isFilled(v) { return isStr(v) && v.trim() !== ""; }
+
+  /** Parses a strict ISO date (YYYY-MM-DD) and rejects impossible dates like 2026-02-30. */
+  function parseIsoDate(s) {
+    if (!isStr(s)) return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+    return { year: y, month: mo, day: d, time: dt.getTime(), iso: s };
+  }
+
+  /** Completed years between two parsed dates. */
+  function ageOn(dob, on) {
+    var a = on.year - dob.year;
+    if (on.month < dob.month || (on.month === dob.month && on.day < dob.day)) a -= 1;
+    return a;
+  }
+
+  /** High / Low / Normal from a result and an inclusive reference range. */
+  function computeFlag(result, lo, hi) {
+    var v = parseFloat(result), l = parseFloat(lo), h = parseFloat(hi);
+    if (v < l) return "Low";
+    if (v > h) return "High";
+    return "Normal";
+  }
+
+  function todayIso() {
+    var d = new Date();
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+
+  /**
+   * Validates one patient record. Returns a list of human-readable problems
+   * (empty list = all checks passed).
+   * opts.today: ISO date treated as "today" (defaults to the device date).
+   * opts.checkFuture: set false to skip "date is in the future" checks.
+   */
+  function validatePatient(p, opts) {
+    opts = opts || {};
+    var errs = [];
+    var add = function (msg) { errs.push(msg); };
+    if (!p || typeof p !== "object") return ["Record is missing or not an object."];
+
+    var today = parseIsoDate(opts.today || todayIso());
+    // One day of tolerance so a report dated "today" in Baghdad never fails on a UTC clock.
+    var latestAllowed = today && opts.checkFuture !== false ? today.time + 86400000 : Infinity;
+
+    if (!isStr(p.patientNo) || !DIGITS.test(p.patientNo)) add("Patient No. must be digits only.");
+    if (!isStr(p.barcode) || !DIGITS.test(p.barcode)) add("Barcode must be digits only.");
+    if (!isFilled(p.nameAr)) add("Arabic name is missing.");
+    else if (!ARABIC_NAME.test(p.nameAr.trim())) add("Arabic name must contain Arabic letters only.");
+    if (p.nameEn !== undefined && !isStr(p.nameEn)) add("English name must be text.");
+    if (SEXES.indexOf(p.sex) === -1) add('Sex must be "Male" or "Female".');
+    if (typeof p.age !== "number" || p.age % 1 !== 0 || p.age < 0 || p.age > 120) add("Age must be a whole number of years.");
+    if (p.photo !== undefined && p.photo !== "" && !(isStr(p.photo) && /^photos\/[A-Za-z0-9._-]+\.(jpe?g|png|webp)$/i.test(p.photo))) {
+      add('Photo must be "" or a file inside photos/ (jpg, png or webp).');
+    }
+    if (!isFilled(p.summary)) add("Summary is missing.");
+
+    var dob = parseIsoDate(p.dob);
+    if (!dob) add("Date of birth is not a valid date (YYYY-MM-DD).");
+    else if (dob.time > latestAllowed) add("Date of birth is in the future.");
+
+    // Sections
+    var latest = null;
+    if (!Array.isArray(p.sections) || p.sections.length === 0) {
+      add("No report sections.");
+    } else {
+      p.sections.forEach(function (s, i) {
+        var where = (s && isFilled(s.title) ? s.title : "Section " + (i + 1));
+        if (!s || typeof s !== "object") { add(where + ": invalid section."); return; }
+        if (!isFilled(s.title)) add("Section " + (i + 1) + ": title is missing.");
+        if (SECTION_TYPES.indexOf(s.type) === -1) add(where + ": unknown section type.");
+        if (s.icon !== undefined && ICONS.indexOf(s.icon) === -1) add(where + ": unknown icon.");
+
+        if (s.date !== null) {
+          var d = parseIsoDate(s.date);
+          if (!d) add(where + ": date is not valid (YYYY-MM-DD or null).");
+          else {
+            if (d.time > latestAllowed) add(where + ": date is in the future.");
+            if (dob && d.time < dob.time) add(where + ": date is before date of birth.");
+            if (!latest || d.time > latest.time) latest = d;
+          }
+        }
+
+        if (s.type === "labs") {
+          if (!Array.isArray(s.rows) || s.rows.length === 0) { add(where + ": no lab rows."); return; }
+          s.rows.forEach(function (r, j) {
+            var rw = where + " / " + (r && isFilled(r.test) ? r.test : "row " + (j + 1));
+            if (!r || typeof r !== "object") { add(rw + ": invalid row."); return; }
+            if (!isFilled(r.test)) add(rw + ": test name is missing.");
+            if (!isFilled(r.unit)) add(rw + ": unit is missing.");
+            var okNum = true;
+            if (!isStr(r.result) || !DECIMAL.test(r.result)) { add(rw + ": result must be a number written as text."); okNum = false; }
+            if (!Array.isArray(r.ref) || r.ref.length !== 2 || !DECIMAL.test(r.ref[0]) || !DECIMAL.test(r.ref[1])) {
+              add(rw + ': reference must be ["low", "high"] numbers written as text.'); okNum = false;
+            } else if (parseFloat(r.ref[0]) > parseFloat(r.ref[1])) {
+              add(rw + ": reference low limit is above the high limit."); okNum = false;
+            }
+            if (FLAGS.indexOf(r.flag) === -1) { add(rw + ": flag must be High, Low or Normal."); okNum = false; }
+            if (okNum) {
+              var expected = computeFlag(r.result, r.ref[0], r.ref[1]);
+              if (expected !== r.flag) {
+                add(rw + ": flag says " + r.flag + " but " + r.result + " against " + r.ref[0] + "–" + r.ref[1] + " is " + expected + ".");
+              }
+            }
+          });
+        } else if (s.type === "echo") {
+          if (!Array.isArray(s.metrics)) add(where + ": metrics list is missing.");
+          else s.metrics.forEach(function (m, j) {
+            if (!m || !isFilled(m.label) || !isStr(m.value) || !DECIMAL.test(m.value) || !isStr(m.unit)) {
+              add(where + ": measurement " + (j + 1) + " is incomplete.");
+            }
+          });
+          if (!Array.isArray(s.findings) || !s.findings.every(isFilled)) add(where + ": findings must be a list of text.");
+          if (s.conclusion !== undefined && !isFilled(s.conclusion)) add(where + ": conclusion is empty.");
+        } else if (s.type === "notes") {
+          if (!Array.isArray(s.items) || s.items.length === 0 || !s.items.every(isFilled)) add(where + ": items must be a list of text.");
+        }
+      });
+    }
+
+    // Age must agree with date of birth.
+    if (dob && typeof p.age === "number") {
+      var asOf = p.ageAsOf !== undefined ? parseIsoDate(p.ageAsOf) : latest;
+      if (p.ageAsOf !== undefined && !asOf) add("ageAsOf is not a valid date.");
+      if (asOf) {
+        var expectedAge = ageOn(dob, asOf);
+        var when = p.ageAsOf !== undefined ? p.ageAsOf : "the latest report date, " + asOf.iso;
+        if (expectedAge !== p.age) add("Age " + p.age + " does not match date of birth: expected " + expectedAge + " on " + when + ".");
+      }
+    }
+
+    // Clinical significance
+    var c = p.clinical;
+    if (!c || typeof c !== "object") add("Clinical significance block is missing.");
+    else {
+      if (typeof c.critical !== "boolean") add("clinical.critical must be true or false.");
+      if (!isFilled(c.criticalText)) add("clinical.criticalText is missing.");
+      if (!Array.isArray(c.items)) add("clinical.items must be a list.");
+      else c.items.forEach(function (it, k) {
+        var w = "Clinical finding " + (k + 1);
+        if (!it || PRIORITIES.indexOf(it.priority) === -1) add(w + ": priority must be Critical, Important, Noteworthy or Minor.");
+        if (!it || !isFilled(it.finding)) add(w + ": finding is missing.");
+        if (it && it.detail !== undefined && !isStr(it.detail)) add(w + ": detail must be text.");
+        if (!it || !isFilled(it.note)) add(w + ": clinical note is missing.");
+      });
+      if (c.critical === false && Array.isArray(c.items) && c.items.some(function (it) { return it && it.priority === "Critical"; })) {
+        add('clinical.critical is false but a finding is marked "Critical".');
+      }
+      if (c.footnote !== undefined && !isStr(c.footnote)) add("clinical.footnote must be text.");
+    }
+    return errs;
+  }
+
+  /** Validates the whole data file. Returns { errors: [..], byPatient: {patientNo: [..]} }. */
+  function validateAll(data, opts) {
+    var errors = [], byPatient = {};
+    if (!data || !Array.isArray(data.patients)) return { errors: ["Data file is missing the patients list."], byPatient: byPatient };
+    if (!isFilled(data.center)) errors.push("Center name is missing.");
+    var seenNo = {}, seenBarcode = {};
+    data.patients.forEach(function (p, i) {
+      var key = p && isStr(p.patientNo) ? p.patientNo : "#" + (i + 1);
+      var list = validatePatient(p, opts);
+      if (p && isStr(p.patientNo)) {
+        if (seenNo[p.patientNo]) list.push("Patient No. " + p.patientNo + " is used by more than one patient.");
+        seenNo[p.patientNo] = true;
+      }
+      if (p && isStr(p.barcode)) {
+        if (seenBarcode[p.barcode]) list.push("Barcode " + p.barcode + " is used by more than one patient.");
+        seenBarcode[p.barcode] = true;
+      }
+      byPatient[key] = list;
+      list.forEach(function (m) { errors.push("Patient " + key + ": " + m); });
+    });
+    return { errors: errors, byPatient: byPatient };
+  }
+
+  return {
+    parseIsoDate: parseIsoDate,
+    ageOn: ageOn,
+    computeFlag: computeFlag,
+    validatePatient: validatePatient,
+    validateAll: validateAll
+  };
+});
