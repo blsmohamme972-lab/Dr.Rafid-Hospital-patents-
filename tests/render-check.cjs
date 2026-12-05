@@ -52,6 +52,10 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
       const has = (s, what) => { if (!text.includes(squash(unsup(plain(s))))) fail(`${width}px ${p.patientNo}: missing ${what}: "${s}"`); };
 
       if (await page.$(".integrity")) fail(`${width}px ${p.patientNo}: integrity warning shown`);
+      if (p.photo) {
+        const loaded = await page.$eval(".hero", (h) => { const img = h.querySelector("img.photo"); return !!img && img.complete && img.naturalWidth > 0; });
+        if (!loaded) fail(`${width}px ${p.patientNo}: photo ${p.photo} did not load`);
+      }
       if ((await page.innerText(".hero-name")).trim() !== p.nameAr) fail(`${p.patientNo}: name mismatch`);
       has(p.patientNo, "patient no."); has(p.barcode, "barcode"); has(p.sex, "sex"); has(p.age + " years", "age");
       has(p.summary, "summary");
@@ -114,7 +118,7 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
   await page.route("**/data/patients.js", async (route) => {
     const body = fs.readFileSync(path.join(root, "data/patients.js"), "utf8")
       .replace('result: "16.2", unit: "g/dL",    ref: ["12.0", "16.0"], flag: "High"', 'result: "16.2", unit: "g/dL",    ref: ["12.0", "16.0"], flag: "Normal"')
-      .replace(/photo: ""/, 'photo: "photos/missing.jpg"');
+      .replace(/photo: "[^"]*"/, 'photo: "photos/missing.jpg"');
     await route.fulfill({ contentType: "text/javascript; charset=utf-8", body });
   });
   await page.goto(base, { waitUntil: "networkidle" });

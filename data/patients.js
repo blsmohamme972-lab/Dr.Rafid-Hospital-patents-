@@ -24,7 +24,7 @@ window.PREOP = {
       sex: "Male",
       age: 54,
       dob: "1972-01-01",
-      photo: "",
+      photo: "photos/333859.jpg",
       source: "Pre-operative Summary — DOC-20261205-WA0041",
 
       summary:
