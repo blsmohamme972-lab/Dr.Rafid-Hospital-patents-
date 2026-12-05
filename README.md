@@ -61,6 +61,7 @@ node tests/render-check.cjs      # needs Playwright + Chromium
 | Path | Contents |
 | --- | --- |
 | `index.html` | App shell |
+| `TODO.md` | Internal todo list (not published, never shown in the app) |
 | `data/patients.js` | All patient records |
 | `photos/` | Patient photos (optional) |
 | `js/app.js` | Screens and navigation |
