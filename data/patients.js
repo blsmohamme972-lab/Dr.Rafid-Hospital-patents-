@@ -450,7 +450,7 @@ window.PREOP = {
       // (angiogram, CBC 5 Dec). 60 confirmed by the care team on 2026-12-05.
       age: 60,
       dob: "1966-01-01",
-      photo: "",
+      photo: "photos/334028.jpg",
       // Entered from the original papers (photographed). Latest-date rule: the 16 Nov echo, the 28 Nov CBC,
       // the earlier urea / creatinine sheets (16 Nov – 4 Dec) and the 16 Nov K / Na are superseded and not shown.
       source: "Original reports: echocardiography, coronary angiogram, laboratory, carotid and lower-limb Doppler, abdominal ultrasound",
