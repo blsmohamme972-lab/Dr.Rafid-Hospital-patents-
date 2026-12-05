@@ -1,1 +1,63 @@
-# Dr.Rafid-Hospital-patents-
+# Pre-operative Patients
+
+A mobile web app for preparing patients before surgery at Ibn Al-Bitar Specialized Center for Cardiac Surgery.
+It opens from a link in any phone browser. The first screen shows every patient's photo with their name (in Arabic) underneath, or an avatar when there is no photo.
+Tap a patient to see their pre-operative summary and result tables.
+
+The app is in English; only patient names are in Arabic.
+
+## Accuracy safeguards
+
+Mistakes are not acceptable here, so the app checks itself in three places:
+
+1. **Before publishing:** GitHub Actions runs `scripts/validate.mjs` on every change. If anything fails, the site is **not** updated and the previous version stays online.
+2. **In the app:** every patient page runs the same checks again. A record that fails shows a red *"Data check failed — do not rely on this record"* warning, and its card on the patient list is marked.
+3. **On screen:** `tests/render-check.cjs` confirms that every value in the data appears on screen in the correct row, at phone and desktop widths.
+
+What is checked:
+- Each lab's High / Low / Normal label must agree with its result and reference range (limits are inclusive). A mistyped number is caught as soon as it changes the label.
+- Age must match the date of birth.
+- Dates must be real dates (2026-02-30 is refused) and not in the future.
+- Patient numbers and barcodes must be unique, and a link opens one exact patient or nobody at all.
+- The displayed name must be Arabic script.
+- A photo must exist if one is listed.
+
+Results are stored as text (`"7.80"`, `"12.0"`) so they appear exactly as printed in the report. Dates are shown as `03 Dec 2026` so they cannot be confused with the US format.
+
+## Adding a patient
+
+1. Optional: put the photo in `photos/`, named after the patient number, e.g. `photos/333859.jpg` (square, under 300 KB).
+2. Copy an existing patient block in `data/patients.js` and replace every value with the new report's values, word for word.
+3. Check locally (optional): `node scripts/validate.mjs`
+4. Commit to `main`. The workflow checks the data and publishes the site.
+
+## One-time GitHub Pages setup
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+2. Merge to `main` (or open **Actions → Check data and publish → Run workflow**).
+3. The site will be at `https://blsmohamme972-lab.github.io/Dr.Rafid-Hospital-patents-/`
+
+> **Privacy:** a GitHub Pages site can be opened by anyone who has the link, even when the repository is private (GitHub Pages for private repositories needs a paid GitHub plan). The pages ask search engines not to index them, but this is not access control. Share the link only with the care team.
+
+## Local preview
+
+```sh
+python3 -m http.server 8000      # then open http://localhost:8000
+node scripts/validate.mjs        # data checks
+node --test tests/validate.test.mjs
+node tests/render-check.cjs      # needs Playwright + Chromium
+```
+
+## Structure
+
+| Path | Contents |
+| --- | --- |
+| `index.html` | App shell |
+| `data/patients.js` | All patient records |
+| `photos/` | Patient photos (optional) |
+| `js/app.js` | Screens and navigation |
+| `js/validate.js` | Data checks, shared by the app and the publishing workflow |
+| `css/styles.css` | Design |
+| `assets/` | Icons and self-hosted fonts (Inter, IBM Plex Sans Arabic, both under the SIL Open Font License) |
+
+The app makes no requests to outside servers: fonts and icons are served from the repository.

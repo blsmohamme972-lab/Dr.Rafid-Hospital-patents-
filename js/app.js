@@ -1,0 +1,469 @@
+/* Pre-operative patients — single-page app (no build step, no external requests). */
+(function () {
+  "use strict";
+
+  var app = document.getElementById("app");
+  var V = window.PreopValidate;
+  var DATA = window.PREOP;
+
+  /* ---------------- helpers ---------------- */
+
+  var ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
+
+  var SUP = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9" };
+  /** Escapes text, renders **bold** and superscript digits. Nothing else is interpreted. */
+  function rich(s) {
+    return esc(s)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, function (m) {
+        return "<sup>" + m.split("").map(function (c) { return SUP[c]; }).join("") + "</sup>";
+      });
+  }
+
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  /** "2026-12-03" → "03 Dec 2026" (unambiguous; never reads as March). */
+  function fmtDate(iso) {
+    var d = V.parseIsoDate(iso);
+    if (!d) return "Invalid date";
+    return (d.day < 10 ? "0" : "") + d.day + " " + MONTHS[d.month - 1] + " " + d.year;
+  }
+
+  /** Arabic search normalisation: strip harakat/tatweel, unify alef, ya and ta marbuta. */
+  function norm(s) {
+    return String(s || "")
+      .toLowerCase()
+      .replace(/[\u064B-\u0652\u0640]/g, "")
+      .replace(/[إأآٱ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  /* ---------------- icons ---------------- */
+
+  function svg(path, cls) {
+    return '<svg class="ico ' + (cls || "") + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + path + "</svg>";
+  }
+  var I = {
+    back: svg('<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+    print: svg('<path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'),
+    search: svg('<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+    logo: svg('<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" fill="currentColor" opacity=".22"/><path d="M3 12.5h4l1.6-3 2.6 6 2-4.2 1.2 1.2H21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'),
+    heart: svg('<path d="M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.5 12.5h2.2l1.2-2 1.8 4 1.2-2h2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+    drop: svg('<path d="M12 3.5s6 6.6 6 10.9a6 6 0 0 1-12 0C6 10.1 12 3.5 12 3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.3 14.6a2.8 2.8 0 0 0 2.7 2.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
+    flask: svg('<path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 17.4A2 2 0 0 0 7.4 20.5h9.2a2 2 0 0 0 1.8-3.1l-4.9-8.7V3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="M7.8 15h8.4" stroke="currentColor" stroke-width="1.6"/>'),
+    wave: svg('<path d="M3 12h3l2-5 3 10 3-8 2 3h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
+    scan: svg('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="12" cy="12" rx="4" ry="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/>'),
+    summary: svg('<path d="M7 4h7l4 4v11.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 12h5M9.5 15.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
+    clinical: svg('<path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.5v6M9 11.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
+    up: svg('<path d="M12 6l6 9H6z" fill="currentColor"/>', "ico-sm"),
+    down: svg('<path d="M12 18l6-9H6z" fill="currentColor"/>', "ico-sm"),
+    ok: svg('<path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', "ico-sm"),
+    shieldOk: svg('<path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+    alert: svg('<path d="M12 4l9 16H3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')
+  };
+  var SECTION_ICON = { echo: "heart", labs: "flask", notes: "wave" };
+  function sectionIcon(s) {
+    if (s.icon && I[s.icon]) return I[s.icon];
+    if (s.type === "labs" && /cbc|blood/i.test(s.title)) return I.drop;
+    return I[SECTION_ICON[s.type]] || I.summary;
+  }
+
+  /* ---------------- avatar / photo ---------------- */
+
+  var AVATAR = {
+    Male:
+      '<svg class="avatar-svg" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<rect width="100" height="100" fill="#dfe8f5"/>' +
+      '<circle cx="50" cy="39" r="17" fill="#7f98c0"/>' +
+      '<path d="M15 100c0-22 15.7-35 35-35s35 13 35 35z" fill="#7f98c0"/>' +
+      "</svg>",
+    Female:
+      '<svg class="avatar-svg" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<rect width="100" height="100" fill="#f4e3ea"/>' +
+      '<path d="M50 19c-13.5 0-22 10.5-22 24 0 9 3.6 15.6 8 20-12.6 3.4-21 13.4-21 37h70c0-23.6-8.4-33.6-21-37 4.4-4.4 8-11 8-20 0-13.5-8.5-24-22-24z" fill="#b97a95"/>' +
+      '<ellipse cx="50" cy="44" rx="12" ry="14.5" fill="#f7e9ef"/>' +
+      "</svg>"
+  };
+  function avatarHtml(sex) {
+    return '<span class="avatar" role="img" aria-label="' + (sex === "Female" ? "Female" : "Male") + ' patient, no photo">' +
+      (AVATAR[sex] || AVATAR.Male) + "</span>";
+  }
+  function photoHtml(p) {
+    if (p.photo) {
+      return '<img class="photo" src="' + esc(p.photo) + '" alt="Photo of patient ' + esc(p.patientNo) + '" data-sex="' + esc(p.sex) + '" decoding="async">';
+    }
+    return avatarHtml(p.sex);
+  }
+  /** Any photo that fails to load is replaced by the avatar — never a broken image. */
+  function wirePhotos(scope) {
+    Array.prototype.forEach.call(scope.querySelectorAll("img.photo"), function (img) {
+      var swap = function () {
+        var t = document.createElement("span");
+        t.innerHTML = avatarHtml(img.getAttribute("data-sex"));
+        if (img.parentNode) img.parentNode.replaceChild(t.firstChild, img);
+      };
+      if (img.complete && img.naturalWidth === 0) swap();
+      else img.addEventListener("error", swap, { once: true });
+    });
+  }
+
+  /* ---------------- data ---------------- */
+
+  var state = { query: "", listScroll: 0, fromList: false };
+  var check = null;
+
+  function patients() { return DATA && Array.isArray(DATA.patients) ? DATA.patients : []; }
+  function findPatient(no) {
+    var list = patients().filter(function (p) { return p && p.patientNo === no; });
+    return list.length === 1 ? list[0] : null; // never guess between duplicates
+  }
+  // The device clock is not trusted for the "future date" check (a phone set to the wrong
+  // date must not raise false alarms); that check runs before publishing instead.
+  var CHECK_OPTS = { checkFuture: false };
+  function problemsFor(p) { return (check && check.byPatient[p.patientNo]) || V.validatePatient(p, CHECK_OPTS); }
+
+  /* ---------------- list screen ---------------- */
+
+  function renderList() {
+    document.title = "Pre-operative Patients";
+    var list = patients();
+    var center = DATA && DATA.center ? DATA.center : "";
+    app.innerHTML =
+      '<header class="home-hero">' +
+        '<div class="wrap">' +
+          '<div class="brand"><span class="brand-mark">' + I.logo + "</span>" +
+            '<span class="brand-text">' + esc(center) + "</span></div>" +
+          '<h1 class="home-title">Pre-operative Patients</h1>' +
+          '<p class="home-sub" id="count"></p>' +
+          '<label class="search">' + I.search +
+            '<input id="q" type="search" inputmode="search" autocomplete="off" placeholder="Search name or patient no." aria-label="Search patients" value="' + esc(state.query) + '">' +
+          "</label>" +
+        "</div>" +
+      "</header>" +
+      '<main class="wrap">' +
+        '<div class="grid" id="grid">' + list.map(cardHtml).join("") + "</div>" +
+        '<p class="empty" id="empty" hidden>No patient matches your search.</p>' +
+      "</main>" +
+      footerHtml();
+
+    wirePhotos(app);
+    var q = document.getElementById("q");
+    q.addEventListener("input", function () { state.query = q.value; filter(); });
+    filter();
+    window.scrollTo(0, state.listScroll || 0);
+  }
+
+  function cardHtml(p) {
+    var bad = problemsFor(p).length > 0;
+    var hay = norm([p.nameAr, p.nameEn, p.patientNo, p.barcode].join(" "));
+    return '<a class="pcard' + (bad ? " pcard-bad" : "") + '" href="#/patient/' + encodeURIComponent(p.patientNo) + '" data-search="' + esc(hay) + '">' +
+      (bad ? '<span class="pcard-flag" title="Data check failed">' + I.alert + "</span>" : "") +
+      '<span class="pcard-photo">' + photoHtml(p) + "</span>" +
+      '<span class="pcard-name" dir="rtl" lang="ar">' + esc(p.nameAr) + "</span>" +
+      '<span class="pcard-no">No. ' + esc(p.patientNo) + "</span>" +
+      '<span class="pcard-meta">' + esc(p.sex) + " · " + esc(p.age) + " y</span>" +
+      "</a>";
+  }
+
+  function filter() {
+    var q = norm(state.query);
+    var shown = 0, total = 0;
+    Array.prototype.forEach.call(document.querySelectorAll(".pcard"), function (el) {
+      total++;
+      var hit = !q || el.getAttribute("data-search").indexOf(q) !== -1;
+      el.hidden = !hit;
+      if (hit) shown++;
+    });
+    document.getElementById("empty").hidden = shown !== 0 || total === 0;
+    document.getElementById("count").textContent = q
+      ? shown + " of " + total + " patients"
+      : total + (total === 1 ? " patient" : " patients");
+  }
+
+  /* ---------------- patient screen ---------------- */
+
+  function renderPatient(no) {
+    var p = findPatient(no);
+    if (!p) return renderNotFound(no);
+    document.title = "Pre-operative Summary · " + p.patientNo;
+    var problems = problemsFor(p);
+    var secs = Array.isArray(p.sections) ? p.sections : [];
+    var nav = [{ id: "sec-summary", label: "Summary" }]
+      .concat(secs.map(function (s, i) { return { id: "sec-" + i, label: s.title }; }))
+      .concat(p.clinical ? [{ id: "sec-clinical", label: "Clinical significance" }] : []);
+
+    app.innerHTML =
+      '<header class="topbar">' +
+        '<div class="wrap topbar-in">' +
+          '<button class="icon-btn" id="back" type="button" aria-label="Back to patients">' + I.back + "</button>" +
+          '<div class="topbar-title">Pre-operative Summary</div>' +
+          '<button class="icon-btn" id="print" type="button" aria-label="Print or save as PDF">' + I.print + "</button>" +
+        "</div>" +
+      "</header>" +
+      '<main class="wrap detail">' +
+        (problems.length ? problemsHtml(problems) : "") +
+        heroHtml(p) +
+        '<nav class="chips" id="chips" aria-label="Sections">' +
+          nav.map(function (n) { return '<a class="chip" href="#' + n.id + '" data-target="' + n.id + '">' + esc(n.label) + "</a>"; }).join("") +
+        "</nav>" +
+        summaryHtml(p) +
+        secs.map(sectionHtml).join("") +
+        (p.clinical ? clinicalHtml(p.clinical) : "") +
+        '<p class="source">Source: ' + esc(p.source || "Pre-operative Summary") + " · " + esc(DATA.center) + "</p>" +
+      "</main>" +
+      footerHtml(problems.length === 0);
+
+    wirePhotos(app);
+    document.getElementById("back").addEventListener("click", goBack);
+    document.getElementById("print").addEventListener("click", function () { window.print(); });
+    wireChips();
+    window.scrollTo(0, 0);
+  }
+
+  function problemsHtml(list) {
+    return '<div class="integrity" role="alert">' +
+      '<div class="integrity-head">' + I.alert + "<strong>Data check failed — do not rely on this record.</strong></div>" +
+      "<p>Confirm every value against the original report. Problems found:</p>" +
+      "<ul>" + list.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") + "</ul></div>";
+  }
+
+  function heroHtml(p) {
+    return '<section class="hero">' +
+      '<div class="hero-photo">' + photoHtml(p) + "</div>" +
+      '<h1 class="hero-name" dir="rtl" lang="ar">' + esc(p.nameAr) + "</h1>" +
+      '<p class="hero-meta">' + esc(p.sex) + '<span class="dot"></span>' + esc(p.age) + " years</p>" +
+      '<dl class="idgrid">' +
+        "<div><dt>Patient No.</dt><dd>" + esc(p.patientNo) + "</dd></div>" +
+        "<div><dt>Barcode</dt><dd>" + esc(p.barcode) + "</dd></div>" +
+        "<div><dt>DOB</dt><dd>" + esc(fmtDate(p.dob)) + "</dd></div>" +
+      "</dl>" +
+      '<p class="hero-center">' + esc(DATA.center) + "</p>" +
+      "</section>";
+  }
+
+  function countsByPriority(c) {
+    var order = ["Critical", "Important", "Noteworthy", "Minor"], n = {};
+    (c && Array.isArray(c.items) ? c.items : []).forEach(function (it) { n[it.priority] = (n[it.priority] || 0) + 1; });
+    return order.filter(function (k) { return n[k]; }).map(function (k) { return { k: k, n: n[k] }; });
+  }
+
+  function summaryHtml(p) {
+    var c = p.clinical;
+    var tags = "";
+    if (c) {
+      tags = '<div class="sum-tags">' +
+        '<a href="#sec-clinical" class="tag ' + (c.critical ? "tag-critical" : "tag-safe") + '">' + (c.critical ? I.alert : I.shieldOk) + esc(c.criticalText) + "</a>" +
+        countsByPriority(c).map(function (x) {
+          return '<a href="#sec-clinical" class="tag tag-' + x.k.toLowerCase() + '"><b>' + x.n + "</b> " + esc(x.k) + "</a>";
+        }).join("") +
+        "</div>";
+    }
+    return '<section class="card" id="sec-summary">' +
+      cardHead(I.summary, "Summary", "", undefined) +
+      '<div class="sum-box">' + rich(p.summary) + "</div>" +
+      tags +
+      "</section>";
+  }
+
+  function cardHead(icon, title, sub, date) {
+    var badge = "";
+    if (date !== undefined) {
+      badge = date === null
+        ? '<span class="date date-missing">Date not stated</span>'
+        : '<span class="date"><time datetime="' + esc(date) + '">' + esc(fmtDate(date)) + "</time></span>";
+    }
+    return '<div class="card-head">' +
+      '<span class="card-ico">' + icon + "</span>" +
+      '<div class="card-tt"><h2>' + esc(title) + "</h2>" + (sub ? '<p class="card-sub">' + sub + "</p>" : "") + "</div>" +
+      badge + "</div>";
+  }
+
+  function sectionHtml(s, i) {
+    var id = "sec-" + i;
+    if (s.type === "labs") return labsHtml(s, id);
+    if (s.type === "echo") return echoHtml(s, id);
+    return notesHtml(s, id);
+  }
+
+  function labsHtml(s, id) {
+    var rows = Array.isArray(s.rows) ? s.rows : [];
+    var abn = rows.filter(function (r) { return r.flag === "High" || r.flag === "Low"; }).length;
+    var sub = abn
+      ? '<span class="sub-abn">' + abn + " of " + rows.length + " abnormal</span>"
+      : '<span class="sub-ok">All ' + rows.length + " within normal limits</span>";
+    return '<section class="card" id="' + id + '">' +
+      cardHead(sectionIcon(s), s.title, sub, s.date) +
+      '<div class="tbl-wrap"><table class="lab">' +
+        '<thead><tr><th>Test<span class="ref-m"> / Reference</span></th><th>Result</th><th class="c-ref">Reference</th><th class="c-st">Status</th></tr></thead>' +
+        "<tbody>" + rows.map(labRowHtml).join("") + "</tbody>" +
+      "</table></div></section>";
+  }
+
+  function labRowHtml(r) {
+    var f = r.flag;
+    var cls = f === "High" ? "is-high" : f === "Low" ? "is-low" : "";
+    var pill = f === "High" ? '<span class="pill pill-high">' + I.up + "High</span>"
+      : f === "Low" ? '<span class="pill pill-low">' + I.down + "Low</span>"
+      : f === "Normal" ? '<span class="pill pill-normal">' + I.ok + "Normal</span>"
+      : '<span class="pill pill-unknown">' + esc(f) + "</span>";
+    var ref = Array.isArray(r.ref) ? esc(r.ref[0]) + " – " + esc(r.ref[1]) : "";
+    return '<tr class="' + cls + '">' +
+      '<th scope="row" class="c-test">' + esc(r.test) + (ref ? '<span class="ref-m">Ref. ' + ref + "</span>" : "") + "</th>" +
+      '<td class="c-res"><span class="val">' + esc(r.result) + '</span> <span class="unit">' + rich(r.unit) + "</span></td>" +
+      '<td class="c-ref">' + ref + "</td>" +
+      '<td class="c-st">' + pill + "</td></tr>";
+  }
+
+  function echoHtml(s, id) {
+    var metrics = Array.isArray(s.metrics) ? s.metrics : [];
+    return '<section class="card" id="' + id + '">' +
+      cardHead(sectionIcon(s), s.title, "", s.date) +
+      '<div class="metrics">' + metrics.map(function (m) {
+        return '<div class="metric' + (m.emphasis ? " metric-em" : "") + '">' +
+          '<span class="m-label">' + esc(m.label) + "</span>" +
+          '<span class="m-val">' + esc(m.value) + '<small>' + rich(m.unit) + "</small></span></div>";
+      }).join("") + "</div>" +
+      listHtml(s.findings) +
+      (s.conclusion ? '<div class="conclusion"><span>Conclusion</span>' + rich(s.conclusion) + "</div>" : "") +
+      "</section>";
+  }
+
+  function notesHtml(s, id) {
+    return '<section class="card" id="' + id + '">' +
+      cardHead(sectionIcon(s), s.title, "", s.date) +
+      listHtml(s.items) +
+      "</section>";
+  }
+
+  function listHtml(items) {
+    if (!Array.isArray(items) || !items.length) return "";
+    return '<ul class="findings">' + items.map(function (t) { return "<li>" + rich(t) + "</li>"; }).join("") + "</ul>";
+  }
+
+  function clinicalHtml(c) {
+    var items = Array.isArray(c.items) ? c.items : [];
+    return '<section class="card" id="sec-clinical">' +
+      cardHead(I.clinical, "Clinical Significance of Findings", "", undefined) +
+      '<div class="crit ' + (c.critical ? "crit-yes" : "crit-no") + '">' + (c.critical ? I.alert : I.shieldOk) + "<strong>" + esc(c.criticalText) + "</strong></div>" +
+      '<div class="ci-list">' + items.map(function (it) {
+        var k = String(it.priority).toLowerCase();
+        return '<article class="ci ci-' + esc(k) + '">' +
+          '<div class="ci-left"><span class="prio prio-' + esc(k) + '">' + esc(it.priority) + "</span></div>" +
+          '<div class="ci-body">' +
+            '<h3 class="ci-finding">' + rich(it.finding) + "</h3>" +
+            (it.detail ? '<p class="ci-detail">' + rich(it.detail) + "</p>" : "") +
+            '<p class="ci-note">' + rich(it.note) + "</p>" +
+          "</div></article>";
+      }).join("") + "</div>" +
+      (c.footnote ? '<p class="ci-foot">' + rich(c.footnote) + "</p>" : "") +
+      "</section>";
+  }
+
+  function wireChips() {
+    var chips = document.getElementById("chips");
+    var links = Array.prototype.slice.call(chips.querySelectorAll(".chip"));
+    links.forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault(); // keep the #/patient/... route in the address bar
+        var el = document.getElementById(a.getAttribute("data-target"));
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.sum-tags a[href^="#sec-"]'), function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var el = document.getElementById(a.getAttribute("href").slice(1));
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    if (!("IntersectionObserver" in window)) return;
+    var setActive = function (id) {
+      links.forEach(function (a) {
+        var on = a.getAttribute("data-target") === id;
+        a.classList.toggle("is-active", on);
+        if (on && chips.scrollWidth > chips.clientWidth) {
+          chips.scrollTo({ left: a.offsetLeft - 16, behavior: "smooth" });
+        }
+      });
+    };
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) setActive(en.target.id); });
+    }, { rootMargin: "-130px 0px -65% 0px" });
+    links.forEach(function (a) {
+      var el = document.getElementById(a.getAttribute("data-target"));
+      if (el) io.observe(el);
+    });
+    setActive("sec-summary");
+  }
+
+  function renderNotFound(no) {
+    document.title = "Patient not found";
+    app.innerHTML =
+      '<main class="wrap state">' +
+        '<span class="state-ico">' + I.alert + "</span>" +
+        "<h1>Patient not found</h1>" +
+        "<p>No single record matches patient no. <b>" + esc(no) + "</b>. Nothing is shown to avoid displaying the wrong patient.</p>" +
+        '<a class="btn" href="#/">Back to patients</a>' +
+      "</main>";
+  }
+
+  function renderLoadError() {
+    document.title = "Data unavailable";
+    app.innerHTML =
+      '<main class="wrap state">' +
+        '<span class="state-ico">' + I.alert + "</span>" +
+        "<h1>Patient data could not be loaded</h1>" +
+        "<p>Please reload the page. If this persists, contact the coordinator.</p>" +
+      "</main>";
+  }
+
+  function footerHtml(passed) {
+    return '<footer class="foot wrap">' +
+      (passed ? '<p class="foot-ok">' + I.ok + "<span>Checks passed: every lab flag matches its reference range; age matches DOB.</span></p>" : "") +
+      "<p>Always confirm against the original report before clinical decisions.</p>" +
+      "</footer>";
+  }
+
+  /* ---------------- routing ---------------- */
+
+  function goBack() {
+    if (state.fromList && history.length > 1) history.back();
+    else location.hash = "#/";
+  }
+
+  function route() {
+    if (!V || !DATA || !Array.isArray(DATA.patients)) return renderLoadError();
+    var m = /^#\/patient\/([^/?#]+)$/.exec(location.hash);
+    if (m) {
+      var no;
+      try { no = decodeURIComponent(m[1]); } catch (e) { no = m[1]; }
+      renderPatient(no);
+    } else {
+      if (location.hash && location.hash !== "#/" && !/^#sec-/.test(location.hash)) {
+        history.replaceState(null, "", "#/");
+      }
+      renderList();
+    }
+  }
+
+  var lastHash = location.hash;
+  window.addEventListener("hashchange", function () {
+    var leavingList = !/^#\/patient\//.test(lastHash);
+    var goingToPatient = /^#\/patient\//.test(location.hash);
+    if (leavingList && goingToPatient) {
+      state.listScroll = window.scrollY;
+      state.fromList = true;
+    } else if (!goingToPatient) {
+      state.fromList = false;
+    }
+    lastHash = location.hash;
+    route();
+  });
+
+  if (V && DATA) check = V.validateAll(DATA, CHECK_OPTS);
+  if (check && check.errors.length && window.console) console.warn("Data check problems:", check.errors);
+  route();
+})();
