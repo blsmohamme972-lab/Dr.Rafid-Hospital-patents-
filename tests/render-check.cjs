@@ -59,6 +59,10 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
       const text = squash(await page.innerText("main"));
       const has = (s, what) => { if (!text.includes(squash(unsup(plain(s))))) fail(`${width}px ${p.patientNo}: missing ${what}: "${s}"`); };
 
+      // Opening a patient only changes the #fragment, so "networkidle" does not wait for images:
+      // wait until every image has finished (loaded or failed) before judging them.
+      await page.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 15000 })
+        .catch(() => fail(`${width}px ${p.patientNo}: images still loading after 15 s`));
       if (await page.$(".integrity")) fail(`${width}px ${p.patientNo}: integrity warning shown`);
       const stray = (await page.innerText("body")).match(/\b(undefined|null|NaN)\b|\[object /);
       if (stray) fail(`${width}px ${p.patientNo}: stray "${stray[0]}" text on screen`);
