@@ -218,7 +218,8 @@
             if (dob && d.time < dob.time) add(w + ": date is before date of birth.");
           }
           if (!x || !isStr(x.image) || !IMAGING_FILE.test(x.image)) add(w + ": image must be a file inside imaging/ (jpg, png or webp).");
-          if (!x || (x.comment !== null && !isFilled(x.comment))) add(w + ": comment must be text, or null when no comment is added.");
+          var pointsOk = x && Array.isArray(x.comment) && x.comment.length > 0 && x.comment.every(isFilled);
+          if (!x || (x.comment !== null && !isFilled(x.comment) && !pointsOk)) add(w + ": comment must be text, a list of points, or null when no comment is added.");
           if (x && x.note !== undefined && !isFilled(x.note)) add(w + ": note must be text when given.");
         });
       }
