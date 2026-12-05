@@ -39,11 +39,15 @@ window.PREOP = {
       age: 54,
       dob: "1972-01-01",
       photo: "photos/333859.jpg",
-      source: "Pre-operative Summary — DOC-20261205-WA0041",
+      // Coagulation and lipid reports of 5 Dec 2026 added on 2026-12-05, both confirmed as his by the care team.
+      // The coagulation report (barcode 167354, lab patient no. 90116) prints MALE, 45, born 1.01.1981 and
+      // the name خالد هاشم نعمه حاجم; the care team confirmed age 54 (born 1972) and the name as shown.
+      // The lipid sheet (barcode 408477) carries no name.
+      source: "Pre-operative Summary — DOC-20261205-WA0041; original coagulation and lipid reports (5 Dec 2026)",
 
       summary:
         "IHD with mild LV dysfunction (EF 48%). Abnormal labs: high glucose (212) and HbA1c (7.8%), " +
-        "high ALP (207), mildly high Hb and RBC, neutrophilia with lymphopenia. " +
+        "high ALP (207), mildly high Hb and RBC, neutrophilia with lymphopenia, high PT (15.3 sec; INR 1.2). " +
         "Other results within normal limits.",
 
       sections: [
@@ -86,6 +90,18 @@ window.PREOP = {
         },
         {
           type: "labs",
+          title: "Coagulation",
+          date: "2026-12-05",
+          rows: [
+            { test: "APTT",       result: "28.2",  unit: null,    ref: ["23", "35"],    flag: "Normal" },
+            // The report prints fibrinogen ranges by age; ">18 year 180-420" applies.
+            { test: "Fibrinogen", result: "328.4", unit: "mg/dl", ref: ["180", "420"],  flag: "Normal" },
+            { test: "PT",         result: "15.3",  unit: "sec",   ref: ["9.5", "14.5"], flag: "High" },
+            { test: "INR",        result: "1.2",   unit: null,    ref: [null, "1.3"],   flag: "Normal" }
+          ]
+        },
+        {
+          type: "labs",
           title: "Biochemistry",
           date: "2026-12-03",
           rows: [
@@ -99,6 +115,16 @@ window.PREOP = {
             { test: "Direct bilirubin",     result: "0.25",  unit: "mg/dL",  ref: ["0", "0.25"],  flag: "Normal" },
             { test: "Alkaline phosphatase", result: "207",   unit: "U/L",    ref: ["40", "130"],  flag: "High" },
             { test: "Phosphorus",           result: "2.7",   unit: "mg/dL",  ref: ["2.4", "5.1"], flag: "Normal" }
+          ]
+        },
+        {
+          type: "labs",
+          title: "Lipid Profile",
+          date: "2026-12-05",
+          rows: [
+            { test: "Total cholesterol (TC)",  result: "135",   unit: "mg/dL", ref: ["0", "200"], flag: "Normal" },
+            { test: "Triglycerides (TG)",      result: "94.09", unit: "mg/dL", ref: ["0", "150"], flag: "Normal" },
+            { test: "LDL cholesterol (LDL-C)", result: "28",    unit: "mg/dL", ref: ["0", "130"], flag: "Normal" }
           ]
         },
         {
@@ -170,6 +196,12 @@ window.PREOP = {
           },
           {
             priority: "Noteworthy",
+            finding: "High PT: 15.3 sec",
+            detail: "Coagulation 5 Dec 2026 (range 9.5–14.5)",
+            note: "INR 1.2 (< 1.3), APTT 28.2 and fibrinogen 328.4 within range."
+          },
+          {
+            priority: "Noteworthy",
             finding: "Peripheral atherosclerosis",
             detail: "",
             note: "Severe bilateral lower-limb atherosclerosis without significant stenosis; relevant to planning of femoral access."
@@ -185,9 +217,15 @@ window.PREOP = {
             finding: "Neutrophilia / lymphopenia",
             detail: "",
             note: "Total WBC normal (6.7); not clinically significant."
+          },
+          {
+            priority: "Minor",
+            finding: "Age differs between reports",
+            detail: "54 (born 1972) on the pre-operative summary; 45 (born 1981) on the coagulation report of 5 Dec 2026",
+            note: "54 is used here, as confirmed by the care team."
           }
         ],
-        footnote: "Renal function, electrolytes (K, Na) and platelet count are within normal limits."
+        footnote: "Renal function, electrolytes (K, Na) and platelet count are within normal limits. Lipid profile (5 Dec 2026) within range."
       },
 
       // Shown at the end of the page. comment: null = no comment added (phone photo of the film:
@@ -523,7 +561,7 @@ window.PREOP = {
             { test: "Alkaline Phosphatase",            result: "71",   unit: "U/L",   ref: ["40", "130"],  flag: "Normal" },
             { test: "Aspartate Transaminase (AST)",    result: "19",   unit: "U/L",   ref: [null, "34"],   flag: "Normal" },
             { test: "Alanine Aminotransferase (ALT)",  result: "22",   unit: "U/L",   ref: ["10", "49"],   flag: "Normal" },
-            { test: "Fe (Iron)",                       result: "90",   unit: "µg/dL", ref: ["65", "175"],  flag: "Normal" }
+            { test: "Fe (Iron)",                       result: "90",   unit: "ug/dL", ref: ["65", "175"],  flag: "Normal" }
           ]
         },
         {
