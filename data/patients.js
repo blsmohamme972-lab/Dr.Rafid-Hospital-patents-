@@ -693,12 +693,6 @@ window.PREOP = {
             finding: "Increased carotid intimal medial thickness",
             detail: "Carotid Doppler, 16 Nov 2026",
             note: "Conclusion: normal Doppler study of carotid arteries."
-          },
-          {
-            priority: "Minor",
-            finding: "Age differs between reports",
-            detail: "60 (born 1966) on five reports; 65 (born 1961) on the angiogram and the CBC of 5 Dec",
-            note: "60 is used here, as confirmed by the care team."
           }
         ],
         footnote: "Within range: CBC apart from HCT and ESR; potassium; cholesterol, bilirubin, uric acid, phosphorus, ALP, AST, ALT and iron; ferritin; troponin-I (13 Oct 2026). MXD# is printed without a range."
