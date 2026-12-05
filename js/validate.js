@@ -12,8 +12,10 @@
   var SEXES = ["Male", "Female"];
   var FLAGS = ["High", "Low", "Normal"];
   var PRIORITIES = ["Critical", "Important", "Noteworthy", "Minor"];
-  var SECTION_TYPES = ["echo", "labs", "notes"];
-  var ICONS = ["heart", "drop", "flask", "wave", "scan"];
+  var SECTION_TYPES = ["echo", "labs", "qual", "notes"];
+  var ICONS = ["heart", "drop", "flask", "wave", "scan", "virus"];
+  // Results of yes/no tests (e.g. virology), spelled exactly as reports print them.
+  var QUAL_RESULTS = ["Negative", "Positive", "Non-reactive", "Reactive", "Equivocal"];
   var DECIMAL = /^\d+(\.\d+)?$/;
   // Arabic letters (incl. Persian/Kurdish forms) and harakat, words separated by single spaces.
   var ARABIC_NAME = /^[\u0621-\u0652\u0671-\u06D3]+( [\u0621-\u0652\u0671-\u06D3]+)*$/;
@@ -80,7 +82,10 @@
     if (p.photo !== undefined && p.photo !== "" && !(isStr(p.photo) && /^photos\/[A-Za-z0-9._-]+\.(jpe?g|png|webp)$/i.test(p.photo))) {
       add('Photo must be "" or a file inside photos/ (jpg, png or webp).');
     }
-    if (!isFilled(p.summary)) add("Summary is missing.");
+    // A report has a summary at the top, a conclusion at the end, or both.
+    if (p.summary !== undefined && !isFilled(p.summary)) add("Summary is empty.");
+    if (p.conclusion !== undefined && !isFilled(p.conclusion)) add("Conclusion is empty.");
+    if (p.summary === undefined && p.conclusion === undefined) add("Report needs a summary or a conclusion.");
 
     var dob = parseIsoDate(p.dob);
     if (!dob) add("Date of birth is not a valid date (YYYY-MM-DD).");
@@ -98,14 +103,23 @@
         if (SECTION_TYPES.indexOf(s.type) === -1) add(where + ": unknown section type.");
         if (s.icon !== undefined && ICONS.indexOf(s.icon) === -1) add(where + ": unknown icon.");
 
-        if (s.date !== null) {
-          var d = parseIsoDate(s.date);
-          if (!d) add(where + ": date is not valid (YYYY-MM-DD or null).");
-          else {
-            if (d.time > latestAllowed) add(where + ": date is in the future.");
-            if (dob && d.time < dob.time) add(where + ": date is before date of birth.");
-            if (!latest || d.time > latest.time) latest = d;
-          }
+        // Either one "date" (null = "Date not stated") or labelled "dates" such as Sample / Reported.
+        var checkDate = function (value, label) {
+          var d = parseIsoDate(value);
+          if (!d) { add(where + ": " + label + " is not a valid date (YYYY-MM-DD)."); return; }
+          if (d.time > latestAllowed) add(where + ": " + label + " is in the future.");
+          if (dob && d.time < dob.time) add(where + ": " + label + " is before date of birth.");
+          if (!latest || d.time > latest.time) latest = d;
+        };
+        if (s.dates !== undefined) {
+          if (s.date !== undefined) add(where + ': use either "date" or "dates", not both.');
+          if (!Array.isArray(s.dates) || s.dates.length === 0) add(where + ": dates must be a list.");
+          else s.dates.forEach(function (x) {
+            if (!x || !isFilled(x.label)) add(where + ": each date needs a label (e.g. Sample).");
+            else checkDate(x.date, x.label + " date");
+          });
+        } else if (s.date !== null) {
+          checkDate(s.date, "date");
         }
 
         if (s.type === "labs") {
@@ -114,15 +128,19 @@
             var rw = where + " / " + (r && isFilled(r.test) ? r.test : "row " + (j + 1));
             if (!r || typeof r !== "object") { add(rw + ": invalid row."); return; }
             if (!isFilled(r.test)) add(rw + ": test name is missing.");
-            if (!isFilled(r.unit)) add(rw + ": unit is missing.");
+            // null means "not stated in the report" and is shown that way; it is never guessed.
+            if (r.unit !== null && !isFilled(r.unit)) add(rw + ': unit is missing (use null only if the report states none).');
             var okNum = true;
             if (!isStr(r.result) || !DECIMAL.test(r.result)) { add(rw + ": result must be a number written as text."); okNum = false; }
-            if (!Array.isArray(r.ref) || r.ref.length !== 2 || !DECIMAL.test(r.ref[0]) || !DECIMAL.test(r.ref[1])) {
+            if (r.ref === null) {
+              okNum = false; // nothing to check the flag against: it is shown exactly as reported
+              if (FLAGS.indexOf(r.flag) === -1) add(rw + ": flag must be High, Low or Normal.");
+            } else if (!Array.isArray(r.ref) || r.ref.length !== 2 || !DECIMAL.test(r.ref[0]) || !DECIMAL.test(r.ref[1])) {
               add(rw + ': reference must be ["low", "high"] numbers written as text.'); okNum = false;
             } else if (parseFloat(r.ref[0]) > parseFloat(r.ref[1])) {
               add(rw + ": reference low limit is above the high limit."); okNum = false;
             }
-            if (FLAGS.indexOf(r.flag) === -1) { add(rw + ": flag must be High, Low or Normal."); okNum = false; }
+            if (r.ref !== null && FLAGS.indexOf(r.flag) === -1) { add(rw + ": flag must be High, Low or Normal."); okNum = false; }
             if (okNum) {
               var expected = computeFlag(r.result, r.ref[0], r.ref[1]);
               if (expected !== r.flag) {
@@ -131,14 +149,21 @@
             }
           });
         } else if (s.type === "echo") {
-          if (!Array.isArray(s.metrics)) add(where + ": metrics list is missing.");
-          else s.metrics.forEach(function (m, j) {
+          if (s.metrics !== undefined && !Array.isArray(s.metrics)) add(where + ": metrics must be a list.");
+          else (s.metrics || []).forEach(function (m, j) {
             if (!m || !isFilled(m.label) || !isStr(m.value) || !DECIMAL.test(m.value) || !isStr(m.unit)) {
               add(where + ": measurement " + (j + 1) + " is incomplete.");
             }
           });
           if (!Array.isArray(s.findings) || !s.findings.every(isFilled)) add(where + ": findings must be a list of text.");
           if (s.conclusion !== undefined && !isFilled(s.conclusion)) add(where + ": conclusion is empty.");
+        } else if (s.type === "qual") {
+          if (!Array.isArray(s.rows) || s.rows.length === 0) { add(where + ": no test rows."); return; }
+          s.rows.forEach(function (r, j) {
+            var rw = where + " / " + (r && isFilled(r.test) ? r.test : "row " + (j + 1));
+            if (!r || !isFilled(r.test)) add(rw + ": test name is missing.");
+            if (!r || QUAL_RESULTS.indexOf(r.result) === -1) add(rw + ": result must be one of " + QUAL_RESULTS.join(", ") + ".");
+          });
         } else if (s.type === "notes") {
           if (!Array.isArray(s.items) || s.items.length === 0 || !s.items.every(isFilled)) add(where + ": items must be a list of text.");
         }
@@ -158,7 +183,8 @@
 
     // Clinical significance
     var c = p.clinical;
-    if (!c || typeof c !== "object") add("Clinical significance block is missing.");
+    if (c === undefined) { /* not every report has a clinical-significance table */ }
+    else if (!c || typeof c !== "object") add("Clinical significance block is invalid.");
     else {
       if (typeof c.critical !== "boolean") add("clinical.critical must be true or false.");
       if (!isFilled(c.criticalText)) add("clinical.criticalText is missing.");

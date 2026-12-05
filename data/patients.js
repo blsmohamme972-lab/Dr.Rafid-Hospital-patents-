@@ -10,6 +10,8 @@
  *  - Each lab "flag" (High / Low / Normal) must match its value against its reference range.
  *  - "age" must match "dob" on the date of the most recent dated section (or "ageAsOf").
  *  - "photo" is optional: a file in photos/ (e.g. "photos/333859.jpg"), or "" for the avatar.
+ *  - If the report prints no unit or reference range, write null: the app shows "Not stated".
+ *    Never fill one in from memory.
  *  - **double asterisks** mark text that is bold in the report.
  */
 window.PREOP = {
@@ -175,6 +177,92 @@ window.PREOP = {
         ],
         footnote: "Renal function, electrolytes (K, Na) and platelet count are within normal limits."
       }
+    },
+
+    {
+      patientNo: "333824",
+      barcode: "408264",
+      nameAr: "زينة جمال حسن",
+      nameEn: "Zeina Jamal Hassan",
+      sex: "Female",
+      age: 20,
+      dob: "2006-01-01",
+      photo: "",
+      source: "Pre-operative Summary — DOC-20261205-WA0040",
+
+      sections: [
+        {
+          type: "echo",
+          title: "Echocardiography",
+          date: "2026-12-03",
+          findings: [
+            "Situs solitus, levocardia",
+            "Normal systemic and pulmonary venous drainage; normally related great arteries",
+            "Dilated right side of the heart",
+            "Intact IAS",
+            "**Small restrictive VSD**",
+            "**Severe RVOTO**",
+            "No PH, no PDA, no CoA; normal pericardium, no effusion"
+          ],
+          conclusion: "Small restrictive VSD, severe RVOTO."
+        },
+        {
+          type: "labs",
+          title: "CBC + ESR",
+          date: "2026-12-03",
+          rows: [
+            { test: "Hb",  result: "13.3", unit: "g/dL",    ref: ["12.0", "16.0"], flag: "Normal" },
+            { test: "HCT", result: "38.4", unit: "%",       ref: ["38", "52"],     flag: "Normal" },
+            { test: "WBC", result: "7.8",  unit: "×10³/µL", ref: ["3.7", "11.0"],  flag: "Normal" },
+            { test: "PLT", result: "180",  unit: "×10³/µL", ref: ["155", "450"],   flag: "Normal" },
+            { test: "RBC", result: "4.45", unit: "×10⁶/µL", ref: ["4.06", "5.30"], flag: "Normal" },
+            { test: "MCV", result: "86.3", unit: "fL",      ref: ["76", "96"],     flag: "Normal" },
+            { test: "ESR", result: "14",   unit: "mm/hr",   ref: ["0", "20"],      flag: "Normal" }
+          ]
+        },
+        {
+          type: "labs",
+          title: "Biochemistry",
+          date: "2026-12-03",
+          // This report prints no unit or reference range for these tests (except ALP): null = "not stated".
+          rows: [
+            { test: "Urea",                 result: "24.3", unit: null,  ref: null,         flag: "Normal" },
+            { test: "Creatinine",           result: "0.68", unit: null,  ref: null,         flag: "Normal" },
+            { test: "ALT",                  result: "13.9", unit: null,  ref: null,         flag: "Normal" },
+            { test: "AST",                  result: "22.3", unit: null,  ref: null,         flag: "Normal" },
+            { test: "Direct bilirubin",     result: "0.07", unit: null,  ref: null,         flag: "Normal" },
+            { test: "Alkaline phosphatase", result: "73",   unit: "U/L", ref: ["35", "105"], flag: "Normal" }
+          ]
+        },
+        {
+          type: "qual",
+          icon: "virus",
+          title: "Virology",
+          dates: [
+            { label: "Sample", date: "2026-12-03" },
+            { label: "Reported", date: "2026-12-05" }
+          ],
+          rows: [
+            { test: "HIV Ab", result: "Negative" },
+            { test: "HBsAg",  result: "Negative" },
+            { test: "HCV Ab", result: "Negative" }
+          ]
+        },
+        {
+          type: "notes",
+          icon: "scan",
+          title: "Abdominal Ultrasound",
+          date: "2026-12-03",
+          items: [
+            "Liver, gallbladder, spleen: normal",
+            "Both kidneys: normal size, position and echogenicity; no stones or focal lesions",
+            "Pancreas: obscured by gases",
+            "No ascites or effusion; severe gaseous abdomen"
+          ]
+        }
+      ],
+
+      conclusion: "All available results are within normal limits."
     }
   ]
 };
