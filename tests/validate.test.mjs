@@ -145,3 +145,24 @@ test('"olderThan" must name a newer section', () => {
   p.sections.find((s) => s.title === "Echocardiography").olderThan = "Cath";
   assert.match(checkAll(d, TODAY).join("\n"), /olderThan must name exactly one other section/);
 });
+
+test("CXR / ECG: one of each, real date, existing image, comment text or null", () => {
+  const ok = fresh();
+  firstPatient(ok).imaging = [{ kind: "CXR", date: "2026-12-03", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null }];
+  assert.deepEqual(checkAll(ok, TODAY), []);
+
+  const d = fresh();
+  firstPatient(d).imaging = [
+    { kind: "CXR", date: "2026-12-03", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null },
+    { kind: "CXR", date: "2026-12-01", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null },
+    { kind: "MRI", date: "2026-12-40", image: "photos/x.jpg", comment: "" },
+    { kind: "ECG", date: "2026-12-03", image: "imaging/missing.jpg", comment: null }
+  ];
+  const all = checkAll(d, TODAY).join("\n");
+  assert.match(all, /CXR appears more than once: keep only the most recent/);
+  assert.match(all, /MRI: kind must be CXR or ECG/);
+  assert.match(all, /MRI: date is not a valid date/);
+  assert.match(all, /MRI: image must be a file inside imaging\//);
+  assert.match(all, /MRI: comment must be text, or null/);
+  assert.match(all, /ECG image "imaging\/missing\.jpg" does not exist/);
+});

@@ -76,7 +76,7 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
         if (shown !== squash(plain(p.conclusion))) fail(`${p.patientNo}: conclusion shown "${shown}", data "${p.conclusion}"`);
       } else if (await page.$("#sec-conclusion")) fail(`${p.patientNo}: conclusion card shown without a conclusion`);
       const chips = await page.$$eval(".chip", (els) => els.map((e) => e.textContent.trim()));
-      const wantChips = [...(p.summary ? ["Summary"] : []), ...p.sections.map((s) => s.title), ...(p.conclusion ? ["Conclusion"] : []), ...(p.clinical ? ["Clinical significance"] : [])];
+      const wantChips = [...(p.summary ? ["Summary"] : []), ...p.sections.map((s) => s.title), ...(p.conclusion ? ["Conclusion"] : []), ...(p.clinical ? ["Clinical significance"] : []), "CXR & ECG"];
       if (chips.join("|") !== wantChips.join("|")) fail(`${p.patientNo}: chips "${chips.join("|")}", expected "${wantChips.join("|")}"`);
 
       const tables = await page.$$("table.lab:not(.lab-qual)");
@@ -174,6 +174,25 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
         ? `Checks passed: every lab flag with a stated reference range matches it (${unchecked} result${unchecked === 1 ? " has" : "s have"} no range in the report); age matches DOB.`
         : "Checks passed: every lab flag matches its reference range; age matches DOB.";
       if (foot !== wantFoot) fail(`${p.patientNo}: footer says "${foot}"`);
+
+      // CXR & ECG: always the last card, one slot each; an image must load; no comment is said plainly.
+      const lastId = await page.$eval("main", (m) => [...m.querySelectorAll("section.card")].pop().id);
+      if (lastId !== "sec-imaging") fail(`${p.patientNo}: CXR & ECG is not the last section (${lastId})`);
+      for (const kind of ["CXR", "ECG"]) {
+        const x = (p.imaging || []).find((i) => i.kind === kind);
+        const tile = await page.$(`#sec-imaging [data-kind="${kind}"]`);
+        if (!tile) { fail(`${p.patientNo}: no ${kind} slot`); continue; }
+        const t = squash(await tile.innerText());
+        if (!x) {
+          if (!t.includes("Not available yet")) fail(`${p.patientNo}: empty ${kind} slot does not say "Not available yet"`);
+          continue;
+        }
+        if (!t.includes(fmt(x.date))) fail(`${p.patientNo}: ${kind} date ${fmt(x.date)} not shown`);
+        const img = await tile.$eval("img.img-film", (i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.getAttribute("src"), href: i.parentNode.getAttribute("href") })).catch(() => ({ ok: false }));
+        if (!img.ok || img.src !== x.image || img.href !== x.image) fail(`${width}px ${p.patientNo}: ${kind} image ${x.image} did not load`);
+        const wantText = x.comment === null ? "No comment added. Read the original." : squash(plain(x.comment));
+        if (!t.includes(wantText)) fail(`${p.patientNo}: ${kind} comment shown wrongly`);
+      }
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       if (overflow) fail(`${width}px ${p.patientNo}: page scrolls sideways`);

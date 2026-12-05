@@ -17,6 +17,9 @@
   var ICONS = ["heart", "drop", "flask", "wave", "scan", "virus"];
   // Results of yes/no tests (e.g. virology), spelled exactly as reports print them.
   var QUAL_RESULTS = ["Negative", "Positive", "Non-reactive", "Reactive", "Equivocal"];
+  // Images kept at the end of every patient page. One of each: the most recent.
+  var IMAGING_KINDS = ["CXR", "ECG"];
+  var IMAGING_FILE = /^imaging\/[A-Za-z0-9._-]+\.(jpe?g|png|webp)$/i;
   var DECIMAL = /^\d+(\.\d+)?$/;
   // Arabic letters (incl. Persian/Kurdish forms) and harakat, words separated by single spaces.
   var ARABIC_NAME = /^[\u0621-\u0652\u0671-\u06D3]+( [\u0621-\u0652\u0671-\u06D3]+)*$/;
@@ -194,6 +197,30 @@
         else if (!mine || !theirs) add(where + ": olderThan needs a single date on both sections.");
         else if (mine.time >= theirs.time) add(where + " is not older than " + s.olderThan + ".");
       });
+    }
+
+    // CXR / ECG images. comment: null = no comment added (never a guessed reading).
+    if (p.imaging !== undefined) {
+      if (!Array.isArray(p.imaging)) add("imaging must be a list.");
+      else {
+        var seenKind = {};
+        p.imaging.forEach(function (x, i) {
+          var w = x && isFilled(x.kind) ? x.kind : "Image " + (i + 1);
+          if (!x || IMAGING_KINDS.indexOf(x.kind) === -1) add(w + ": kind must be CXR or ECG.");
+          else {
+            if (seenKind[x.kind]) add(x.kind + " appears more than once: keep only the most recent.");
+            seenKind[x.kind] = true;
+          }
+          var d = x ? parseIsoDate(x.date) : null;
+          if (!d) add(w + ": date is not a valid date (YYYY-MM-DD).");
+          else {
+            if (d.time > latestAllowed) add(w + ": date is in the future.");
+            if (dob && d.time < dob.time) add(w + ": date is before date of birth.");
+          }
+          if (!x || !isStr(x.image) || !IMAGING_FILE.test(x.image)) add(w + ": image must be a file inside imaging/ (jpg, png or webp).");
+          if (!x || (x.comment !== null && !isFilled(x.comment))) add(w + ": comment must be text, or null when no comment is added.");
+        });
+      }
     }
 
     // Age must agree with date of birth.
