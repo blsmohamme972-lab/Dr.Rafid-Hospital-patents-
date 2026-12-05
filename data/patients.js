@@ -13,8 +13,11 @@
  *  - If the report prints no unit, reference range or status, write null: the app shows "Not stated".
  *    Never fill one in from memory.
  *  - A test done more than once: enter only the result with the most recent date.
- *  - CXR / ECG images go in imaging/ (name: <patientNo>-cxr-<date>.jpg) and in "imaging" at the end.
+ *  - CXR / ECG images go in imaging/ (name: <patientNo>-cxr-<date>.jpg or <patientNo>-ecg-<date>.jpg),
+ *    turned upright, and in "imaging" at the end.
  *    Add a short comment only when the image can be read with confidence; otherwise comment: null.
+ *    An ECG's printed machine reading may be copied, labelled "Machine reading (printed, unconfirmed)".
+ *    Optional "note": short text shown under the date (e.g. where the date came from).
  *  - Every patient gets a clinical-significance table at the end. If the report has none,
  *    compile one from the reports (findings and dates as written) and set compiled: true.
  *    An older report that overlaps a newer one gets olderThan: "<newer section title>".
@@ -187,7 +190,13 @@ window.PREOP = {
       // Shown at the end of the page. comment: null = no comment added (phone photo of the film:
       // too angled and reflective to read reliably). Read the original film.
       imaging: [
-        { kind: "CXR", date: "2026-12-03", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null }
+        { kind: "CXR", date: "2026-12-03", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null },
+        {
+          kind: "ECG", date: "2026-12-05", image: "imaging/333859-ecg-2026-12-05.jpg",
+          // Transcribed from the machine's printout (marked "Unconfirmed"); not a reading of the tracing.
+          comment: "**Machine reading (printed, unconfirmed):** Normal sinus rhythm. Left ventricular hypertrophy with repolarization abnormality (Sokolow-Lyon). Cannot rule out Inferior infarct, age undetermined. Abnormal ECG. Vent. rate 81 BPM · PR 148 ms · QRS 100 ms · QT/QTc 390/453 ms.",
+          note: "Date and time as handwritten on the ECG (05 Dec 2026, 3:30 PM). The machine clock prints 03/09/2018."
+        }
       ]
     },
 

@@ -148,14 +148,17 @@ test('"olderThan" must name a newer section', () => {
 
 test("CXR / ECG: one of each, real date, existing image, comment text or null", () => {
   const ok = fresh();
-  firstPatient(ok).imaging = [{ kind: "CXR", date: "2026-12-03", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null }];
+  firstPatient(ok).imaging = [
+    { kind: "CXR", date: "2026-12-03", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null },
+    { kind: "ECG", date: "2026-12-05", image: "imaging/333859-ecg-2026-12-05.jpg", comment: "Text", note: "Date as handwritten." }
+  ];
   assert.deepEqual(checkAll(ok, TODAY), []);
 
   const d = fresh();
   firstPatient(d).imaging = [
     { kind: "CXR", date: "2026-12-03", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null },
     { kind: "CXR", date: "2026-12-01", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null },
-    { kind: "MRI", date: "2026-12-40", image: "photos/x.jpg", comment: "" },
+    { kind: "MRI", date: "2026-12-40", image: "photos/x.jpg", comment: "", note: " " },
     { kind: "ECG", date: "2026-12-03", image: "imaging/missing.jpg", comment: null }
   ];
   const all = checkAll(d, TODAY).join("\n");
@@ -164,5 +167,6 @@ test("CXR / ECG: one of each, real date, existing image, comment text or null", 
   assert.match(all, /MRI: date is not a valid date/);
   assert.match(all, /MRI: image must be a file inside imaging\//);
   assert.match(all, /MRI: comment must be text, or null/);
+  assert.match(all, /MRI: note must be text when given/);
   assert.match(all, /ECG image "imaging\/missing\.jpg" does not exist/);
 });
