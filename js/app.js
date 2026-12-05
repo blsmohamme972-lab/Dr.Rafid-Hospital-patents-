@@ -334,7 +334,9 @@
       : f === "Normal" ? '<span class="pill pill-normal">' + I.ok + "Normal</span>"
       : f === null ? '<span class="pill pill-unknown">Not stated</span>'
       : '<span class="pill pill-unknown">' + esc(f) + "</span>";
-    var ref = Array.isArray(r.ref) ? esc(r.ref[0]) + " – " + esc(r.ref[1]) : '<span class="ns">Not stated</span>';
+    // [null, "34"] is an upper-only range, printed in the report as "< 34" / "Less than 34".
+    var ref = !Array.isArray(r.ref) ? '<span class="ns">Not stated</span>'
+      : r.ref[0] === null ? "&lt; " + esc(r.ref[1]) : esc(r.ref[0]) + " – " + esc(r.ref[1]);
     return '<tr class="' + cls + '">' +
       '<th scope="row" class="c-test">' + esc(r.test) + "</th>" +
       '<td class="c-res"><span class="val">' + esc(r.result) + '</span> <span class="unit">' + (r.unit === null ? "" : rich(r.unit)) + "</span></td>" +

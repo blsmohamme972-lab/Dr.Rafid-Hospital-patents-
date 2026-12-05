@@ -31,6 +31,21 @@ test("a mistyped result that changes the flag is caught", () => {
   assert.match(checkAll(d, TODAY).join("\n"), /Glucose: flag says High but 112/);
 });
 
+test("upper-only range [null, high] means strictly less than high", () => {
+  assert.equal(V.computeFlag("19", null, "34"), "Normal");
+  assert.equal(V.computeFlag("0.039", null, "0.040"), "Normal");
+  assert.equal(V.computeFlag("0.040", null, "0.040"), "High");
+  assert.equal(V.computeFlag("35", null, "34"), "High");
+  const d = fresh();
+  const row = firstPatient(d).sections.find((s) => s.type === "labs").rows[0];
+  row.ref = [null, "99"]; row.result = "5"; row.flag = "Normal";
+  assert.deepEqual(checkAll(d, TODAY), []);
+  row.flag = "Low";
+  assert.match(checkAll(d, TODAY).join("\n"), /flag says Low but 5 against < 99 is Normal/);
+  row.ref = [null, null];
+  assert.match(checkAll(d, TODAY).join("\n"), /reference must be \["low", "high"\]/);
+});
+
 test("reference limits are inclusive", () => {
   assert.equal(V.computeFlag("20", "0", "20"), "Normal");
   assert.equal(V.computeFlag("20.1", "0", "20"), "High");

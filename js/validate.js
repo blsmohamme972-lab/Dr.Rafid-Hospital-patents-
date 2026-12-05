@@ -46,9 +46,13 @@
     return a;
   }
 
-  /** High / Low / Normal from a result and an inclusive reference range. */
+  /**
+   * High / Low / Normal from a result and an inclusive reference range.
+   * lo === null is an upper-only range printed as "less than hi": strictly below hi is Normal.
+   */
   function computeFlag(result, lo, hi) {
     var v = parseFloat(result), l = parseFloat(lo), h = parseFloat(hi);
+    if (lo === null) return v < h ? "Normal" : "High";
     if (v < l) return "Low";
     if (v > h) return "High";
     return "Normal";
@@ -139,16 +143,16 @@
               // No range: nothing to check a flag against. null = no status in the report either.
               okNum = false;
               if (r.flag !== null && FLAGS.indexOf(r.flag) === -1) add(rw + ": flag must be High, Low, Normal or null.");
-            } else if (!Array.isArray(r.ref) || r.ref.length !== 2 || !DECIMAL.test(r.ref[0]) || !DECIMAL.test(r.ref[1])) {
-              add(rw + ': reference must be ["low", "high"] numbers written as text.'); okNum = false;
-            } else if (parseFloat(r.ref[0]) > parseFloat(r.ref[1])) {
+            } else if (!Array.isArray(r.ref) || r.ref.length !== 2 || !(r.ref[0] === null || DECIMAL.test(r.ref[0])) || !DECIMAL.test(r.ref[1])) {
+              add(rw + ': reference must be ["low", "high"] numbers written as text, or [null, "high"] for "less than high".'); okNum = false;
+            } else if (r.ref[0] !== null && parseFloat(r.ref[0]) > parseFloat(r.ref[1])) {
               add(rw + ": reference low limit is above the high limit."); okNum = false;
             }
             if (r.ref !== null && FLAGS.indexOf(r.flag) === -1) { add(rw + ": flag must be High, Low or Normal."); okNum = false; }
             if (okNum) {
               var expected = computeFlag(r.result, r.ref[0], r.ref[1]);
               if (expected !== r.flag) {
-                add(rw + ": flag says " + r.flag + " but " + r.result + " against " + r.ref[0] + "–" + r.ref[1] + " is " + expected + ".");
+                add(rw + ": flag says " + r.flag + " but " + r.result + " against " + (r.ref[0] === null ? "< " + r.ref[1] : r.ref[0] + "–" + r.ref[1]) + " is " + expected + ".");
               }
             }
           });

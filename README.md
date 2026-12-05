@@ -16,6 +16,7 @@ Mistakes are not acceptable here, so the app checks itself in three places:
 
 What is checked:
 - Each lab's High / Low / Normal label must agree with its result and reference range (limits are inclusive). A mistyped number is caught as soon as it changes the label.
+- A range printed with only an upper limit (e.g. "< 34") is entered as `[null, "34"]` and shown as **"< 34"**; the result must then be strictly below it to be Normal.
 - If a report prints no unit, reference range or status for a test, the app shows **"Not stated"** rather than guessing one, and never calls such a table "all normal". The page footer says how many results have no range.
 - **Most recent date applies.** A test may appear only once per patient: when it was done more than once, enter only the result with the latest date (the check refuses duplicates). An older report that overlaps a newer one, such as a catheterization done before the latest echo, carries the note *"Where they differ, rely on the newer report."*
 - Yes/no results such as virology must be spelled exactly (Negative, Positive, Non-reactive, Reactive, Equivocal).
