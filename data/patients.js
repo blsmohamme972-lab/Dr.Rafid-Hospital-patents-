@@ -13,6 +13,8 @@
  *  - If the report prints no unit, reference range or status, write null: the app shows "Not stated".
  *    Never fill one in from memory.
  *  - A test done more than once: enter only the result with the most recent date.
+ *  - CXR / ECG images go in imaging/ (name: <patientNo>-cxr-<date>.jpg) and in "imaging" at the end.
+ *    Add a short comment only when the image can be read with confidence; otherwise comment: null.
  *  - Every patient gets a clinical-significance table at the end. If the report has none,
  *    compile one from the reports (findings and dates as written) and set compiled: true.
  *    An older report that overlaps a newer one gets olderThan: "<newer section title>".
@@ -180,7 +182,13 @@ window.PREOP = {
           }
         ],
         footnote: "Renal function, electrolytes (K, Na) and platelet count are within normal limits."
-      }
+      },
+
+      // Shown at the end of the page. comment: null = no comment added (phone photo of the film:
+      // too angled and reflective to read reliably). Read the original film.
+      imaging: [
+        { kind: "CXR", date: "2026-12-03", image: "imaging/333859-cxr-2026-12-03.jpg", comment: null }
+      ]
     },
 
     {

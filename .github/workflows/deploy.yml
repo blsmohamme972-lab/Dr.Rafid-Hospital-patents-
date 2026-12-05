@@ -44,7 +44,7 @@ jobs:
       - name: Collect site files (scripts and tests are not published)
         run: |
           mkdir _site
-          cp -r index.html manifest.webmanifest css js data assets photos _site/
+          cp -r index.html manifest.webmanifest css js data assets photos imaging _site/
           # Internal files (TODO.md, README.md, tests, scripts) are never published.
           test ! -e _site/TODO.md && test ! -e _site/README.md
       - name: Tie the page to this version of its code

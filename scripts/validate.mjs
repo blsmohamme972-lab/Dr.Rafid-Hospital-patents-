@@ -24,6 +24,11 @@ export function checkAll(data, { today } = {}) {
     if (p && typeof p.photo === "string" && p.photo !== "" && !existsSync(join(root, p.photo))) {
       problems.push(`Patient ${p.patientNo}: photo file "${p.photo}" does not exist.`);
     }
+    for (const x of Array.isArray(p?.imaging) ? p.imaging : []) {
+      if (x && typeof x.image === "string" && !existsSync(join(root, x.image))) {
+        problems.push(`Patient ${p.patientNo}: ${x.kind} image "${x.image}" does not exist.`);
+      }
+    }
   }
   return problems;
 }

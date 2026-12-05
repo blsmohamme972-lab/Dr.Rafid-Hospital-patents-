@@ -35,6 +35,7 @@ Results are stored as text (`"7.80"`, `"12.0"`) so they appear exactly as printe
 2. Copy an existing patient block in `data/patients.js` and replace every value with the new report's values, word for word.
    Section types: `echo`, `report` (written report, e.g. catheterization), `labs`, `qual` (yes/no results), `notes`. A report can have a `summary` at the top, a `conclusion` at the end, or both, and an optional `clinical` table.
    Every patient gets a **clinical-significance table** at the end. If the report has none, compile one from the reports (findings and dates as written, nothing added) and set `compiled: true`: the table then says *"Compiled from the reports above; not part of the original reports."*
+   **CXR & ECG** are always the last section. Put the image in `imaging/` (e.g. `imaging/333859-cxr-2026-12-03.jpg`) and add `{ kind, date, image, comment }`. Write a short comment only when the image can be read with confidence; otherwise `comment: null`, which shows *"No comment added. Read the original."* Only the most recent CXR and ECG are kept.
    Use `null` for a unit or reference range the report does not give, and `dates: [{ label: "Sample", date: … }, { label: "Reported", date: … }]` when a section has more than one date.
 3. Check locally (optional): `node scripts/validate.mjs`
 4. Commit to `main`. The workflow checks the data and publishes the site.
@@ -64,6 +65,7 @@ node tests/render-check.cjs      # needs Playwright + Chromium
 | `TODO.md` | Internal todo list (not published, never shown in the app) |
 | `data/patients.js` | All patient records |
 | `photos/` | Patient photos (optional) |
+| `imaging/` | CXR and ECG images, shown at the end of each patient page |
 | `js/app.js` | Screens and navigation |
 | `js/validate.js` | Data checks, shared by the app and the publishing workflow |
 | `css/styles.css` | Design |
