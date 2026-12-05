@@ -212,7 +212,9 @@
             seenKind[x.kind] = true;
           }
           var d = x ? parseIsoDate(x.date) : null;
-          if (!d) add(w + ": date is not a valid date (YYYY-MM-DD).");
+          if (x && x.date === null) {
+            if (x.note === undefined) add(w + ": a missing date (null) needs a note saying why.");
+          } else if (!d) add(w + ": date is not a valid date (YYYY-MM-DD), or null with a note.");
           else {
             if (d.time > latestAllowed) add(w + ": date is in the future.");
             if (dob && d.time < dob.time) add(w + ": date is before date of birth.");

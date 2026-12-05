@@ -19,6 +19,7 @@
  *    A comment is text or a list of points; the app always shows it under "<CXR|ECG> by AI eyes"
  *    with "Not confirmed by a human radiologist / ECG expert".
  *    Optional "note": short text shown under the date (e.g. where the date came from).
+ *    If no reliable date is known, date: null ("Date not stated") with a note saying why.
  *  - Every patient gets a clinical-significance table at the end. If the report has none,
  *    compile one from the reports (findings and dates as written) and set compiled: true.
  *    An older report that overlaps a newer one gets olderThan: "<newer section title>".
@@ -373,7 +374,30 @@ window.PREOP = {
           }
         ],
         footnote: "All results with a reference range (CBC, ALP) are within it. Urea, creatinine, ALT, AST, direct bilirubin and MXD# are printed without ranges. Virology is negative."
-      }
+      },
+      imaging: [
+        {
+          kind: "CXR", date: null, image: "imaging/333824-cxr-undated.jpg", comment: null,
+          // Film label: IBN AL-BITAR HOSPITAL, Patient's Name: ZENA, Study Date: 05/01/2005, Study Time: 7:42.
+          note: "The film prints Study Date 05/01/2005, which cannot be right (it is before the date of birth). Correct date not received."
+        },
+        {
+          kind: "ECG", date: "2026-12-05", image: "imaging/333824-ecg-2026-12-05.jpg",
+          // Points read by AI from the photo: the machine's printed interpretation and measurements, word for word
+          // (no units are printed). QT 337 is partly cut off on the photo; it agrees with QTc 431 at rate 98 (Bazett).
+          comment: [
+            "Age not entered, assumed to be 50 years old for purpose of ECG interpretation",
+            "Sinus tachycardia — rate> 99",
+            "Ventricular premature complex — V complex w/ short R-R interval",
+            "Probable right ventricular hypertrophy — prominent R or R' w/ RAD or RAE",
+            "ST elevation, consider lateral injury — ST >0.10mV, I aVL V5 V6",
+            "Baseline wander in lead(s) V1,V2,V4,V5,V6",
+            "ABNORMAL ECG",
+            "Rate 98 · PR 167 · QRSD 97 · QT 337 · QTc 431"
+          ],
+          note: "Date as handwritten on the ECG (05 Dec 2026)."
+        }
+      ]
     }
   ]
 };

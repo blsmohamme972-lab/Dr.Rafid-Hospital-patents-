@@ -155,6 +155,12 @@ test("CXR / ECG: one of each, real date, existing image, comment text or null", 
   assert.deepEqual(checkAll(ok, TODAY), []);
   firstPatient(ok).imaging[1].comment = ["Point one", "Point two"];
   assert.deepEqual(checkAll(ok, TODAY), []);
+  firstPatient(ok).imaging[0].date = null;
+  firstPatient(ok).imaging[0].note = "Printed date is wrong; correct date not received.";
+  assert.deepEqual(checkAll(ok, TODAY), []);
+  delete firstPatient(ok).imaging[0].note;
+  assert.match(checkAll(ok, TODAY).join("\n"), /CXR: a missing date \(null\) needs a note saying why/);
+  firstPatient(ok).imaging[0].note = "Why";
   for (const bad of [[], ["Point", " "], [1]]) {
     firstPatient(ok).imaging[1].comment = bad;
     assert.match(checkAll(ok, TODAY).join("\n"), /ECG: comment must be text, a list of points, or null/);

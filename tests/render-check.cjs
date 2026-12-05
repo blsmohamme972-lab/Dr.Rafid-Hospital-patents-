@@ -191,9 +191,13 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
           if (!t.includes("Not available yet")) fail(`${p.patientNo}: empty ${kind} slot does not say "Not available yet"`);
           continue;
         }
-        if (!t.includes(fmt(x.date))) fail(`${p.patientNo}: ${kind} date ${fmt(x.date)} not shown`);
-        const img = await tile.$eval("img.img-film", (i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.getAttribute("src"), href: i.parentNode.getAttribute("href") })).catch(() => ({ ok: false }));
+        const wantDate = x.date === null ? "Date not stated" : fmt(x.date);
+        const shownDate = await tile.$eval(".img-head .date", (d) => d.innerText).catch(() => "");
+        if (squash(shownDate) !== wantDate) fail(`${p.patientNo}: ${kind} date shows "${squash(shownDate)}", expected "${wantDate}"`);
+        const img = await tile.$eval("img.img-film", (i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.getAttribute("src"), href: i.parentNode.getAttribute("href"), alt: i.alt })).catch(() => ({ ok: false }));
         if (!img.ok || img.src !== x.image || img.href !== x.image) fail(`${width}px ${p.patientNo}: ${kind} image ${x.image} did not load`);
+        const name = kind === "ECG" ? "Electrocardiogram" : "Chest X-ray";
+        if (img.ok && img.alt !== `${name}, ${x.date === null ? "date not stated" : fmt(x.date)}`) fail(`${p.patientNo}: ${kind} image description is "${img.alt}"`);
         if (x.comment === null) {
           if (!t.includes("No comment added. Read the original.")) fail(`${p.patientNo}: ${kind} missing comment not said plainly`);
         } else {
