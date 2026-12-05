@@ -293,10 +293,10 @@
       badges + "</div>";
   }
 
-  function sectionHtml(s, i) {
+  function sectionHtml(s, i, all) {
     var id = "sec-" + i;
     if (s.type === "labs") return labsHtml(s, id);
-    if (s.type === "echo") return echoHtml(s, id);
+    if (s.type === "echo" || s.type === "report") return echoHtml(s, id, all);
     if (s.type === "qual") return qualHtml(s, id);
     return notesHtml(s, id);
   }
@@ -304,17 +304,19 @@
   function labsHtml(s, id) {
     var rows = Array.isArray(s.rows) ? s.rows : [];
     var abn = rows.filter(function (r) { return r.flag === "High" || r.flag === "Low"; }).length;
-    var sub = abn
-      ? '<span class="sub-abn">' + abn + " of " + rows.length + " abnormal</span>"
-      : '<span class="sub-ok">All ' + rows.length + " within normal limits</span>";
+    var unclassified = rows.filter(function (r) { return r.flag === null; }).length;
+    // Never says "all normal" when some results have no range or status to judge them by.
+    var sub = abn ? '<span class="sub-abn">' + abn + " of " + rows.length + " abnormal</span>"
+      : !unclassified ? '<span class="sub-ok">All ' + rows.length + " within normal limits</span>"
+      : '<span class="sub-ok">No abnormal flags</span><span class="sub-ns"> · ' + unclassified + " not classified (no range)</span>";
     return '<section class="card" id="' + id + '">' +
       cardHead(sectionIcon(s), s.title, sub, datesHtml(s)) +
       '<div class="tbl-wrap"><table class="lab">' +
         '<thead><tr><th>Test</th><th>Result</th><th class="c-ref">Reference</th><th class="c-st">Status</th></tr></thead>' +
         "<tbody>" + rows.map(labRowHtml).join("") + "</tbody>" +
       "</table></div>" +
-      (rows.some(function (r) { return r.ref === null || r.unit === null; })
-        ? '<p class="tbl-note">“Not stated”: the report gives no reference range (or unit) for that test, so its status is shown exactly as the report states it.</p>'
+      (rows.some(function (r) { return r.ref === null || r.unit === null || r.flag === null; })
+        ? '<p class="tbl-note">“Not stated”: not given in the report. The app never fills in a missing unit, range or status.</p>'
         : "") +
       "</section>";
   }
@@ -325,6 +327,7 @@
     var pill = f === "High" ? '<span class="pill pill-high">' + I.up + "High</span>"
       : f === "Low" ? '<span class="pill pill-low">' + I.down + "Low</span>"
       : f === "Normal" ? '<span class="pill pill-normal">' + I.ok + "Normal</span>"
+      : f === null ? '<span class="pill pill-unknown">Not stated</span>'
       : '<span class="pill pill-unknown">' + esc(f) + "</span>";
     var ref = Array.isArray(r.ref) ? esc(r.ref[0]) + " – " + esc(r.ref[1]) : '<span class="ns">Not stated</span>';
     return '<tr class="' + cls + '">' +
@@ -334,17 +337,21 @@
       '<td class="c-st">' + pill + "</td></tr>";
   }
 
-  function echoHtml(s, id) {
+  function echoHtml(s, id, all) {
     var metrics = Array.isArray(s.metrics) ? s.metrics : [];
+    // Rule: when the same thing was assessed on several dates, the most recent report applies.
+    var newer = s.olderThan && Array.isArray(all) ? all.filter(function (x) { return x.title === s.olderThan; })[0] : null;
     return '<section class="card" id="' + id + '">' +
       cardHead(sectionIcon(s), s.title, "", datesHtml(s)) +
+      (newer ? '<p class="older">' + I.alert + "<span>Older than the " + esc(newer.title) + " of " + esc(fmtDate(newer.date)) +
+        ". Where they differ, rely on the newer report.</span></p>" : "") +
       (metrics.length ? '<div class="metrics">' + metrics.map(function (m) {
         return '<div class="metric' + (m.emphasis ? " metric-em" : "") + '">' +
           '<span class="m-label">' + esc(m.label) + "</span>" +
           '<span class="m-val">' + esc(m.value) + '<small>' + rich(m.unit) + "</small></span></div>";
       }).join("") + "</div>" : "") +
       listHtml(s.findings) +
-      (s.conclusion ? '<div class="conclusion"><span>Conclusion</span>' + rich(s.conclusion) + "</div>" : "") +
+      (s.conclusion ? '<div class="conclusion"><span>' + esc(s.conclusionLabel || "Conclusion") + "</span>" + rich(s.conclusion) + "</div>" : "") +
       "</section>";
   }
 

@@ -10,8 +10,10 @@
  *  - Each lab "flag" (High / Low / Normal) must match its value against its reference range.
  *  - "age" must match "dob" on the date of the most recent dated section (or "ageAsOf").
  *  - "photo" is optional: a file in photos/ (e.g. "photos/333859.jpg"), or "" for the avatar.
- *  - If the report prints no unit or reference range, write null: the app shows "Not stated".
+ *  - If the report prints no unit, reference range or status, write null: the app shows "Not stated".
  *    Never fill one in from memory.
+ *  - A test done more than once: enter only the result with the most recent date.
+ *    An older report that overlaps a newer one gets olderThan: "<newer section title>".
  *  - **double asterisks** mark text that is bold in the report.
  */
 window.PREOP = {
@@ -182,56 +184,96 @@ window.PREOP = {
     {
       patientNo: "333824",
       barcode: "408264",
-      nameAr: "زينة جمال حسن",
+      nameAr: "زينة جمال حسان",
       nameEn: "Zeina Jamal Hassan",
       sex: "Female",
       age: 20,
       dob: "2006-01-01",
       photo: "",
-      source: "Pre-operative Summary — DOC-20261205-WA0040",
+      // Entered from the original papers (photographed), not from a typed summary.
+      source: "Original reports: echocardiography, cardiac catheterization, laboratory, abdominal ultrasound",
 
       sections: [
         {
           type: "echo",
           title: "Echocardiography",
           date: "2026-12-03",
+          // The report's measurement boxes (EF, LVDD, septum, LA, PA pressure, aortic ring) are blank.
           findings: [
             "Situs solitus, levocardia",
-            "Normal systemic and pulmonary venous drainage; normally related great arteries",
+            "Normal systemic and pulmonary venous drainage",
+            "Normally related great arteries",
             "Dilated right side of the heart",
             "Intact IAS",
             "**Small restrictive VSD**",
             "**Severe RVOTO**",
-            "No PH, no PDA, no CoA; normal pericardium, no effusion"
+            "No PH",
+            "No PDA",
+            "No CoA",
+            "Normal pericardium",
+            "No pericardial effusion"
           ],
           conclusion: "Small restrictive VSD, severe RVOTO."
+        },
+        {
+          type: "report",
+          icon: "heart",
+          title: "Cardiac Catheterization",
+          date: "2026-10-12",
+          // Rule: when the same thing was assessed on several dates, the most recent report applies.
+          olderThan: "Echocardiography",
+          findings: [
+            "Moderate size SA-VSD, severe RVOTO",
+            "LV angio: moderate size SA-VSD",
+            "Aortogram: left aortic arch, mild AR, RCC prolapsed, normal coronaries origin and flow",
+            "RV hemodynamic & angio: severe RVOTO",
+            "Right SVC",
+            "Pressures (mmHg): RV 130 / 0 / 15 · PA 25 / 16 / 19 · LV 130 / 0 / 15 · A AO 130 / 67 / 80"
+          ],
+          conclusionLabel: "Recommendations",
+          conclusion: "Moderate size SA-VSD, severe RVOTO … for surgery."
         },
         {
           type: "labs",
           title: "CBC + ESR",
           date: "2026-12-03",
           rows: [
-            { test: "Hb",  result: "13.3", unit: "g/dL",    ref: ["12.0", "16.0"], flag: "Normal" },
-            { test: "HCT", result: "38.4", unit: "%",       ref: ["38", "52"],     flag: "Normal" },
-            { test: "WBC", result: "7.8",  unit: "×10³/µL", ref: ["3.7", "11.0"],  flag: "Normal" },
-            { test: "PLT", result: "180",  unit: "×10³/µL", ref: ["155", "450"],   flag: "Normal" },
-            { test: "RBC", result: "4.45", unit: "×10⁶/µL", ref: ["4.06", "5.30"], flag: "Normal" },
-            { test: "MCV", result: "86.3", unit: "fL",      ref: ["76", "96"],     flag: "Normal" },
-            { test: "ESR", result: "14",   unit: "mm/hr",   ref: ["0", "20"],      flag: "Normal" }
+            { test: "ESR",                  result: "14",   unit: "mm/hr",   ref: ["0", "20"],       flag: "Normal" },
+            { test: "HCT (Haematocrit)",    result: "38.4", unit: "%",       ref: ["38", "52"],      flag: "Normal" },
+            { test: "HGB (Hemoglobin)",     result: "13.3", unit: "g/dL",    ref: ["12.0", "16.0"],  flag: "Normal" },
+            { test: "MCV",                  result: "86.3", unit: "fL",      ref: ["76", "96"],      flag: "Normal" },
+            { test: "MCH",                  result: "29.9", unit: "pg",      ref: ["26", "32"],      flag: "Normal" },
+            { test: "MCHC",                 result: "34.6", unit: "g/dL",    ref: ["32", "36"],      flag: "Normal" },
+            { test: "RDW-SD",               result: "41.6", unit: "fL",      ref: ["37", "54"],      flag: "Normal" },
+            { test: "RDW-CV",               result: "12.8", unit: "%",       ref: ["11.5", "14.5"],  flag: "Normal" },
+            { test: "WBC (Leukocyte)",      result: "7.8",  unit: "×10³/µL", ref: ["3.70", "11.00"], flag: "Normal" },
+            { test: "NEU%",                 result: "55.7", unit: "%",       ref: ["39.3", "73.7"],  flag: "Normal" },
+            { test: "NEU#",                 result: "4.3",  unit: "×10³/µL", ref: ["1.63", "6.96"],  flag: "Normal" },
+            { test: "LYM%",                 result: "35.4", unit: "%",       ref: ["18", "45.3"],    flag: "Normal" },
+            { test: "LYM#",                 result: "2.8",  unit: "×10³/µL", ref: ["1.09", "2.99"],  flag: "Normal" },
+            { test: "PLT (Platelet Count)", result: "180",  unit: "×10³/µL", ref: ["155", "450"],    flag: "Normal" },
+            { test: "MPV",                  result: "10.6", unit: "fL",      ref: ["6.9", "10.6"],   flag: "Normal" },
+            { test: "PDW",                  result: "13.8", unit: "fL",      ref: ["9", "17"],       flag: "Normal" },
+            { test: "PCT",                  result: "0.19", unit: "%",       ref: ["0.17", "0.35"],  flag: "Normal" },
+            { test: "RBC (Erythrocytes)",   result: "4.45", unit: "×10⁶/µL", ref: ["4.06", "5.30"],  flag: "Normal" },
+            { test: "P-LCR",                result: "30.0", unit: "%",       ref: ["13", "43"],      flag: "Normal" },
+            { test: "MXD#",                 result: "0.7",  unit: null,      ref: null,              flag: null },
+            { test: "MXD%",                 result: "8.9",  unit: null,      ref: ["1", "20"],       flag: "Normal" }
           ]
         },
         {
           type: "labs",
           title: "Biochemistry",
           date: "2026-12-03",
-          // This report prints no unit or reference range for these tests (except ALP): null = "not stated".
+          // The analyser printout gives results only: no unit, range or status (null = "Not stated").
+          // Alkaline phosphatase comes from a separate report that does give them.
           rows: [
-            { test: "Urea",                 result: "24.3", unit: null,  ref: null,         flag: "Normal" },
-            { test: "Creatinine",           result: "0.68", unit: null,  ref: null,         flag: "Normal" },
-            { test: "ALT",                  result: "13.9", unit: null,  ref: null,         flag: "Normal" },
-            { test: "AST",                  result: "22.3", unit: null,  ref: null,         flag: "Normal" },
-            { test: "Direct bilirubin",     result: "0.07", unit: null,  ref: null,         flag: "Normal" },
-            { test: "Alkaline phosphatase", result: "73",   unit: "U/L", ref: ["35", "105"], flag: "Normal" }
+            { test: "Urea",                    result: "24.3", unit: null,  ref: null,          flag: null },
+            { test: "ALT",                     result: "13.9", unit: null,  ref: null,          flag: null },
+            { test: "AST",                     result: "22.3", unit: null,  ref: null,          flag: null },
+            { test: "Direct bilirubin (DBIL)", result: "0.07", unit: null,  ref: null,          flag: null },
+            { test: "Creatinine (CRE-E)",      result: "0.68", unit: null,  ref: null,          flag: null },
+            { test: "Alkaline phosphatase",    result: "73",   unit: "U/L", ref: ["35", "105"], flag: "Normal" }
           ]
         },
         {
@@ -254,15 +296,18 @@ window.PREOP = {
           title: "Abdominal Ultrasound",
           date: "2026-12-03",
           items: [
-            "Liver, gallbladder, spleen: normal",
-            "Both kidneys: normal size, position and echogenicity; no stones or focal lesions",
-            "Pancreas: obscured by gases",
-            "No ascites or effusion; severe gaseous abdomen"
+            "**Liver:** normal size, homogeneous echotexture, no focal mass is seen, normal IHBD, normal hepatic and portal venous system",
+            "**Gallbladder:** normal size and wall thickness, no stone, normal CBD",
+            "**Spleen:** normal size, normal homogeneous texture, no focal mass is seen",
+            "**Pancreas:** obscured by gases",
+            "**Right kidney:** normal size and position, normal parenchymal thickness, normal echogenicity, normal CMD, normal PCS, no stone, no focal lesion",
+            "**Left kidney:** normal size and position, normal parenchymal thickness, normal echogenicity, normal CMD, normal PCS, no stone, no focal lesion",
+            "**Urinary bladder:** partially filled",
+            "No ascites or effusion",
+            "Severe gaseous abdomen"
           ]
         }
-      ],
-
-      conclusion: "All available results are within normal limits."
+      ]
     }
   ]
 };
