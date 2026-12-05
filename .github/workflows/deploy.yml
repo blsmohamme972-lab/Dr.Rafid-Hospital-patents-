@@ -28,7 +28,9 @@ jobs:
     needs: check
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Job-level permissions replace the workflow's, so repository read access is restated here.
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency:
