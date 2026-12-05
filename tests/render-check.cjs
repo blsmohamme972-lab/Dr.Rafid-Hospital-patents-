@@ -27,6 +27,11 @@ const plain = (s) => String(s).replace(/\*\*/g, "");
 const SUP = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9" };
 const unsup = (s) => String(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => SUP[c]);
 const squash = (s) => String(s).replace(/\s+/g, " ").trim();
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const fmt = (iso) => { const [y, m, d] = iso.split("-"); return `${d} ${MONTHS[+m - 1]} ${y}`; };
+// The date badge(s) a section must show, e.g. "03 Dec 2026" or "Sample 03 Dec 2026 Reported 05 Dec 2026".
+const wantDates = (s) => Array.isArray(s.dates) ? s.dates.map((d) => `${d.label} ${fmt(d.date)}`).join(" ")
+  : s.date === null ? "Date not stated" : fmt(s.date);
 
 let failures = 0;
 const fail = (m) => { failures++; console.error("  ✗ " + m); };
@@ -61,12 +66,24 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
       }
       if ((await page.innerText(".hero-name")).trim() !== p.nameAr) fail(`${p.patientNo}: name mismatch`);
       has(p.patientNo, "patient no."); has(p.barcode, "barcode"); has(p.sex, "sex"); has(p.age + " years", "age");
-      has(p.summary, "summary");
+      if (p.summary) has(p.summary, "summary");
+      if (!!p.summary !== !!(await page.$("#sec-summary"))) fail(`${p.patientNo}: summary card shown/hidden wrongly`);
+      if (p.conclusion) {
+        const box = await page.$("#sec-conclusion .concl-box");
+        const shown = box ? squash(await box.innerText()) : "(no conclusion card)";
+        if (shown !== squash(plain(p.conclusion))) fail(`${p.patientNo}: conclusion shown "${shown}", data "${p.conclusion}"`);
+      } else if (await page.$("#sec-conclusion")) fail(`${p.patientNo}: conclusion card shown without a conclusion`);
+      const chips = await page.$$eval(".chip", (els) => els.map((e) => e.textContent.trim()));
+      const wantChips = [...(p.summary ? ["Summary"] : []), ...p.sections.map((s) => s.title), ...(p.conclusion ? ["Conclusion"] : []), ...(p.clinical ? ["Clinical significance"] : [])];
+      if (chips.join("|") !== wantChips.join("|")) fail(`${p.patientNo}: chips "${chips.join("|")}", expected "${wantChips.join("|")}"`);
 
-      const tables = await page.$$("table.lab");
-      let t = 0;
-      for (const s of p.sections) {
+      const tables = await page.$$("table.lab:not(.lab-qual)");
+      const qtables = await page.$$("table.lab-qual");
+      let t = 0, q = 0;
+      for (const [si, s] of p.sections.entries()) {
         has(s.title, "section title");
+        const badge = squash(await page.$eval(`#sec-${si} .card-head`, (h) => [...h.querySelectorAll(":scope > .date, :scope > .dates .date")].map((d) => d.textContent).join(" ")));
+        if (badge !== wantDates(s)) fail(`${width}px ${p.patientNo} ${s.title}: date shown "${badge}", data "${wantDates(s)}"`);
         if (s.type === "labs") {
           const rows = await tables[t++].$$eval("tbody tr", (trs) => trs.map((tr) => {
             const visible = (el) => el && el.getClientRects().length > 0;
@@ -84,15 +101,38 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
           if (rows.length !== s.rows.length) fail(`${p.patientNo} ${s.title}: ${rows.length} rows shown, ${s.rows.length} in data`);
           s.rows.forEach((r, i) => {
             const shown = rows[i] || {};
-            const want = { test: r.test, result: r.result, unit: unsup(r.unit), ref: `${r.ref[0]} – ${r.ref[1]}`, flag: r.flag };
+            const want = {
+              test: r.test, result: r.result, flag: r.flag,
+              unit: r.unit === null ? "" : unsup(r.unit),
+              ref: r.ref === null ? "Not stated" : `${r.ref[0]} – ${r.ref[1]}`,
+            };
             for (const k of Object.keys(want)) {
               if (shown[k] !== want[k]) fail(`${width}px ${p.patientNo} ${s.title} row ${i + 1} ${k}: shown "${shown[k]}", data "${want[k]}"`);
             }
             if (!shown.statusVisible) fail(`${width}px ${p.patientNo} ${s.title} ${r.test}: status not fully visible`);
           });
+          const noted = !!(await page.$(`#sec-${si} .tbl-note`));
+          if (noted !== s.rows.some((r) => r.ref === null || r.unit === null)) fail(`${p.patientNo} ${s.title}: "Not stated" note shown/hidden wrongly`);
+        } else if (s.type === "qual") {
+          const rows = await qtables[q++].$$eval("tbody tr", (trs) => trs.map((tr) => {
+            const pill = tr.querySelector(".pill");
+            return {
+              test: tr.querySelector(".c-test").textContent.trim(),
+              result: pill.textContent.trim(),
+              visible: pill.getClientRects().length > 0 && pill.getBoundingClientRect().right <= window.innerWidth,
+            };
+          }));
+          if (rows.length !== s.rows.length) fail(`${p.patientNo} ${s.title}: ${rows.length} rows shown, ${s.rows.length} in data`);
+          s.rows.forEach((r, i) => {
+            const shown = rows[i] || {};
+            if (shown.test !== r.test || shown.result !== r.result) fail(`${width}px ${p.patientNo} ${s.title} row ${i + 1}: shown "${shown.test}: ${shown.result}", data "${r.test}: ${r.result}"`);
+            if (!shown.visible) fail(`${width}px ${p.patientNo} ${s.title} ${r.test}: result not fully visible`);
+          });
         } else if (s.type === "echo") {
+          const metrics = s.metrics || [];
+          if (!metrics.length && (await page.$(`#sec-${si} .metrics`))) fail(`${p.patientNo}: empty measurements strip shown`);
           // Tile labels are styled in capitals, so compare them case-insensitively.
-          s.metrics.forEach((m) => {
+          metrics.forEach((m) => {
             if (!text.toLowerCase().includes(squash(`${m.label} ${m.value}${m.unit}`).toLowerCase())) fail(`${width}px ${p.patientNo}: missing echo metric ${m.label}`);
           });
           s.findings.forEach((f) => has(f, "echo finding"));
@@ -102,9 +142,18 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
         }
       }
       const c = p.clinical;
-      has(c.criticalText, "critical text");
-      c.items.forEach((it) => { has(it.finding, "clinical finding"); if (it.detail) has(it.detail, "clinical detail"); has(it.note, "clinical note"); });
-      if (c.footnote) has(c.footnote, "footnote");
+      if (c) {
+        has(c.criticalText, "critical text");
+        c.items.forEach((it) => { has(it.finding, "clinical finding"); if (it.detail) has(it.detail, "clinical detail"); has(it.note, "clinical note"); });
+        if (c.footnote) has(c.footnote, "footnote");
+      } else if (await page.$("#sec-clinical")) fail(`${p.patientNo}: clinical card shown without data`);
+
+      const unchecked = p.sections.filter((s) => s.type === "labs").flatMap((s) => s.rows).filter((r) => r.ref === null).length;
+      const foot = squash(await page.innerText(".foot-ok"));
+      const wantFoot = unchecked
+        ? `Checks passed: every lab flag with a stated reference range matches it (${unchecked} result${unchecked === 1 ? " has" : "s have"} no range in the report); age matches DOB.`
+        : "Checks passed: every lab flag matches its reference range; age matches DOB.";
+      if (foot !== wantFoot) fail(`${p.patientNo}: footer says "${foot}"`);
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       if (overflow) fail(`${width}px ${p.patientNo}: page scrolls sideways`);
@@ -127,7 +176,7 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
   await page.goto(base, { waitUntil: "networkidle" });
   if (!(await page.$(".pcard-bad"))) fail("broken record not flagged on the patient list");
   if (await page.$("img.photo")) fail("missing photo was not replaced by the avatar");
-  await page.click(".pcard");
+  await page.click('.pcard[href="#/patient/333859"]');
   await page.waitForSelector(".hero");
   const warn = await page.$(".integrity");
   if (!warn || !(await warn.innerText()).includes("Hb: flag says Normal")) fail("broken record did not show the integrity warning");

@@ -56,6 +56,8 @@
     flask: svg('<path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 17.4A2 2 0 0 0 7.4 20.5h9.2a2 2 0 0 0 1.8-3.1l-4.9-8.7V3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="M7.8 15h8.4" stroke="currentColor" stroke-width="1.6"/>'),
     wave: svg('<path d="M3 12h3l2-5 3 10 3-8 2 3h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'),
     scan: svg('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="12" cy="12" rx="4" ry="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/>'),
+    virus: svg('<circle cx="12" cy="12" r="4.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5v3.9M12 16.6v3.9M3.5 12h3.9M16.6 12h3.9M6 6l2.75 2.75M15.25 15.25L18 18M18 6l-2.75 2.75M8.75 15.25L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10.6" cy="11" r=".9" fill="currentColor"/><circle cx="13.3" cy="13.2" r=".9" fill="currentColor"/>'),
+    conclusion: svg('<path d="M6 4.5h12a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9.5l1.6 1.6 2.9-3M14.5 9.5h1.5M8.5 15h7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
     summary: svg('<path d="M7 4h7l4 4v11.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 12h5M9.5 15.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
     clinical: svg('<path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.5v6M9 11.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
     up: svg('<path d="M12 6l6 9H6z" fill="currentColor"/>', "ico-sm"),
@@ -64,7 +66,7 @@
     shieldOk: svg('<path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
     alert: svg('<path d="M12 4l9 16H3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')
   };
-  var SECTION_ICON = { echo: "heart", labs: "flask", notes: "wave" };
+  var SECTION_ICON = { echo: "heart", labs: "flask", qual: "virus", notes: "wave" };
   function sectionIcon(s) {
     if (s.icon && I[s.icon]) return I[s.icon];
     if (s.type === "labs" && /cbc|blood/i.test(s.title)) return I.drop;
@@ -191,8 +193,10 @@
     document.title = "Pre-operative Summary · " + p.patientNo;
     var problems = problemsFor(p);
     var secs = Array.isArray(p.sections) ? p.sections : [];
-    var nav = [{ id: "sec-summary", label: "Summary" }]
+    // Chips follow the report: a summary at the top and/or a conclusion at the end.
+    var nav = (p.summary ? [{ id: "sec-summary", label: "Summary" }] : [])
       .concat(secs.map(function (s, i) { return { id: "sec-" + i, label: s.title }; }))
+      .concat(p.conclusion ? [{ id: "sec-conclusion", label: "Conclusion" }] : [])
       .concat(p.clinical ? [{ id: "sec-clinical", label: "Clinical significance" }] : []);
 
     app.innerHTML =
@@ -209,17 +213,18 @@
         '<nav class="chips" id="chips" aria-label="Sections">' +
           nav.map(function (n) { return '<a class="chip" href="#' + n.id + '" data-target="' + n.id + '">' + esc(n.label) + "</a>"; }).join("") +
         "</nav>" +
-        summaryHtml(p) +
+        (p.summary ? summaryHtml(p) : "") +
         secs.map(sectionHtml).join("") +
+        (p.conclusion ? conclusionHtml(p.conclusion) : "") +
         (p.clinical ? clinicalHtml(p.clinical) : "") +
         '<p class="source">Source: ' + esc(p.source || "Pre-operative Summary") + " · " + esc(DATA.center) + "</p>" +
       "</main>" +
-      footerHtml(problems.length === 0);
+      footerHtml(problems.length === 0 ? p : null);
 
     wirePhotos(app);
     document.getElementById("back").addEventListener("click", goBack);
     document.getElementById("print").addEventListener("click", function () { window.print(); });
-    wireChips();
+    wireChips(nav.length ? nav[0].id : "");
     window.scrollTo(0, 0);
   }
 
@@ -262,29 +267,37 @@
         "</div>";
     }
     return '<section class="card" id="sec-summary">' +
-      cardHead(I.summary, "Summary", "", undefined) +
+      cardHead(I.summary, "Summary", "", "") +
       '<div class="sum-box">' + rich(p.summary) + "</div>" +
       tags +
       "</section>";
   }
 
-  function cardHead(icon, title, sub, date) {
-    var badge = "";
-    if (date !== undefined) {
-      badge = date === null
-        ? '<span class="date date-missing">Date not stated</span>'
-        : '<span class="date"><time datetime="' + esc(date) + '">' + esc(fmtDate(date)) + "</time></span>";
+  /** Date badge(s) of a section: one date, "Date not stated", or labelled dates (Sample / Reported). */
+  function datesHtml(s) {
+    var one = function (iso, label) {
+      return '<span class="date">' + (label ? '<span class="date-l">' + esc(label) + "</span> " : "") +
+        '<time datetime="' + esc(iso) + '">' + esc(fmtDate(iso)) + "</time></span>";
+    };
+    if (Array.isArray(s.dates)) {
+      return '<span class="dates">' + s.dates.map(function (d) { return one(d.date, d.label); }).join("") + "</span>";
     }
+    if (s.date === null) return '<span class="date date-missing">Date not stated</span>';
+    return s.date === undefined ? "" : one(s.date, "");
+  }
+
+  function cardHead(icon, title, sub, badges) {
     return '<div class="card-head">' +
       '<span class="card-ico">' + icon + "</span>" +
       '<div class="card-tt"><h2>' + esc(title) + "</h2>" + (sub ? '<p class="card-sub">' + sub + "</p>" : "") + "</div>" +
-      badge + "</div>";
+      badges + "</div>";
   }
 
   function sectionHtml(s, i) {
     var id = "sec-" + i;
     if (s.type === "labs") return labsHtml(s, id);
     if (s.type === "echo") return echoHtml(s, id);
+    if (s.type === "qual") return qualHtml(s, id);
     return notesHtml(s, id);
   }
 
@@ -295,11 +308,15 @@
       ? '<span class="sub-abn">' + abn + " of " + rows.length + " abnormal</span>"
       : '<span class="sub-ok">All ' + rows.length + " within normal limits</span>";
     return '<section class="card" id="' + id + '">' +
-      cardHead(sectionIcon(s), s.title, sub, s.date) +
+      cardHead(sectionIcon(s), s.title, sub, datesHtml(s)) +
       '<div class="tbl-wrap"><table class="lab">' +
         '<thead><tr><th>Test</th><th>Result</th><th class="c-ref">Reference</th><th class="c-st">Status</th></tr></thead>' +
         "<tbody>" + rows.map(labRowHtml).join("") + "</tbody>" +
-      "</table></div></section>";
+      "</table></div>" +
+      (rows.some(function (r) { return r.ref === null || r.unit === null; })
+        ? '<p class="tbl-note">“Not stated”: the report gives no reference range (or unit) for that test, so its status is shown exactly as the report states it.</p>'
+        : "") +
+      "</section>";
   }
 
   function labRowHtml(r) {
@@ -309,10 +326,10 @@
       : f === "Low" ? '<span class="pill pill-low">' + I.down + "Low</span>"
       : f === "Normal" ? '<span class="pill pill-normal">' + I.ok + "Normal</span>"
       : '<span class="pill pill-unknown">' + esc(f) + "</span>";
-    var ref = Array.isArray(r.ref) ? esc(r.ref[0]) + " – " + esc(r.ref[1]) : "";
+    var ref = Array.isArray(r.ref) ? esc(r.ref[0]) + " – " + esc(r.ref[1]) : '<span class="ns">Not stated</span>';
     return '<tr class="' + cls + '">' +
       '<th scope="row" class="c-test">' + esc(r.test) + "</th>" +
-      '<td class="c-res"><span class="val">' + esc(r.result) + '</span> <span class="unit">' + rich(r.unit) + "</span></td>" +
+      '<td class="c-res"><span class="val">' + esc(r.result) + '</span> <span class="unit">' + (r.unit === null ? "" : rich(r.unit)) + "</span></td>" +
       '<td class="c-ref">' + ref + "</td>" +
       '<td class="c-st">' + pill + "</td></tr>";
   }
@@ -320,20 +337,57 @@
   function echoHtml(s, id) {
     var metrics = Array.isArray(s.metrics) ? s.metrics : [];
     return '<section class="card" id="' + id + '">' +
-      cardHead(sectionIcon(s), s.title, "", s.date) +
-      '<div class="metrics">' + metrics.map(function (m) {
+      cardHead(sectionIcon(s), s.title, "", datesHtml(s)) +
+      (metrics.length ? '<div class="metrics">' + metrics.map(function (m) {
         return '<div class="metric' + (m.emphasis ? " metric-em" : "") + '">' +
           '<span class="m-label">' + esc(m.label) + "</span>" +
           '<span class="m-val">' + esc(m.value) + '<small>' + rich(m.unit) + "</small></span></div>";
-      }).join("") + "</div>" +
+      }).join("") + "</div>" : "") +
       listHtml(s.findings) +
       (s.conclusion ? '<div class="conclusion"><span>Conclusion</span>' + rich(s.conclusion) + "</div>" : "") +
       "</section>";
   }
 
+  var QUAL_STYLE = {
+    "Negative": "normal", "Non-reactive": "normal",
+    "Positive": "high", "Reactive": "high",
+    "Equivocal": "eq"
+  };
+  function qualHtml(s, id) {
+    var rows = Array.isArray(s.rows) ? s.rows : [];
+    var pos = rows.filter(function (r) { return QUAL_STYLE[r.result] === "high"; }).length;
+    var eq = rows.filter(function (r) { return QUAL_STYLE[r.result] === "eq"; }).length;
+    var sub = pos || eq
+      ? '<span class="sub-abn">' + [pos ? pos + " of " + rows.length + " positive" : "", eq ? eq + " equivocal" : ""].filter(Boolean).join(", ") + "</span>"
+      : '<span class="sub-ok">All ' + rows.length + " negative</span>";
+    return '<section class="card" id="' + id + '">' +
+      cardHead(sectionIcon(s), s.title, sub, datesHtml(s)) +
+      '<div class="tbl-wrap"><table class="lab lab-qual">' +
+        '<thead><tr><th>Test</th><th class="c-st">Result</th></tr></thead>' +
+        "<tbody>" + rows.map(function (r) {
+          var k = QUAL_STYLE[r.result];
+          var pill = k === "normal" ? '<span class="pill pill-normal">' + I.ok + esc(r.result) + "</span>"
+            : k === "high" ? '<span class="pill pill-high">' + I.up + esc(r.result) + "</span>"
+            : k === "eq" ? '<span class="pill pill-eq">' + esc(r.result) + "</span>"
+            : '<span class="pill pill-unknown">' + esc(r.result) + "</span>";
+          return '<tr class="' + (k === "high" ? "is-high" : "") + '">' +
+            '<th scope="row" class="c-test">' + esc(r.test) + "</th>" +
+            '<td class="c-st">' + pill + "</td></tr>";
+        }).join("") + "</tbody>" +
+      "</table></div></section>";
+  }
+
+  /** The report's closing conclusion, word for word. Neutral colours: it is the report's wording, not an app verdict. */
+  function conclusionHtml(text) {
+    return '<section class="card" id="sec-conclusion">' +
+      cardHead(I.conclusion, "Conclusion", "", "") +
+      '<div class="concl-box">' + rich(text) + "</div>" +
+      "</section>";
+  }
+
   function notesHtml(s, id) {
     return '<section class="card" id="' + id + '">' +
-      cardHead(sectionIcon(s), s.title, "", s.date) +
+      cardHead(sectionIcon(s), s.title, "", datesHtml(s)) +
       listHtml(s.items) +
       "</section>";
   }
@@ -365,7 +419,7 @@
       "</section>";
   }
 
-  function wireChips() {
+  function wireChips(firstId) {
     var chips = document.getElementById("chips");
     var links = Array.prototype.slice.call(chips.querySelectorAll(".chip"));
     links.forEach(function (a) {
@@ -399,7 +453,7 @@
       var el = document.getElementById(a.getAttribute("data-target"));
       if (el) io.observe(el);
     });
-    setActive("sec-summary");
+    if (firstId) setActive(firstId);
   }
 
   function renderNotFound(no) {
@@ -425,9 +479,19 @@
     document.getElementById("reload").addEventListener("click", function () { location.reload(); });
   }
 
-  function footerHtml(passed) {
+  /** passedFor: the patient whose checks all passed (omitted on other screens). Says only what was checked. */
+  function footerHtml(passedFor) {
+    var msg = "";
+    if (passedFor) {
+      var rows = [];
+      (passedFor.sections || []).forEach(function (s) { if (s.type === "labs") rows = rows.concat(s.rows); });
+      var unchecked = rows.filter(function (r) { return r.ref === null; }).length;
+      msg = "Checks passed: " + (unchecked
+        ? "every lab flag with a stated reference range matches it (" + unchecked + " result" + (unchecked === 1 ? " has" : "s have") + " no range in the report)"
+        : "every lab flag matches its reference range") + "; age matches DOB.";
+    }
     return '<footer class="foot wrap">' +
-      (passed ? '<p class="foot-ok">' + I.ok + "<span>Checks passed: every lab flag matches its reference range; age matches DOB.</span></p>" : "") +
+      (msg ? '<p class="foot-ok">' + I.ok + "<span>" + esc(msg) + "</span></p>" : "") +
       "<p>Always confirm against the original report before clinical decisions.</p>" +
       "</footer>";
   }

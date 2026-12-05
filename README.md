@@ -16,6 +16,8 @@ Mistakes are not acceptable here, so the app checks itself in three places:
 
 What is checked:
 - Each lab's High / Low / Normal label must agree with its result and reference range (limits are inclusive). A mistyped number is caught as soon as it changes the label.
+- If a report prints no unit or reference range for a test, the app shows **"Not stated"** rather than guessing one, and the flag is shown exactly as reported. The page footer says how many flags could not be checked for that reason.
+- Yes/no results such as virology must be spelled exactly (Negative, Positive, Non-reactive, Reactive, Equivocal).
 - Age must match the date of birth.
 - Dates must be real dates (2026-02-30 is refused) and not in the future.
 - Patient numbers and barcodes must be unique, and a link opens one exact patient or nobody at all.
@@ -30,6 +32,8 @@ Results are stored as text (`"7.80"`, `"12.0"`) so they appear exactly as printe
 
 1. Optional: put the photo in `photos/`, named after the patient number, e.g. `photos/333859.jpg` (square, under 300 KB).
 2. Copy an existing patient block in `data/patients.js` and replace every value with the new report's values, word for word.
+   Section types: `echo`, `labs`, `qual` (yes/no results), `notes`. A report can have a `summary` at the top, a `conclusion` at the end, or both, and an optional `clinical` table.
+   Use `null` for a unit or reference range the report does not give, and `dates: [{ label: "Sample", date: … }, { label: "Reported", date: … }]` when a section has more than one date.
 3. Check locally (optional): `node scripts/validate.mjs`
 4. Commit to `main`. The workflow checks the data and publishes the site.
 

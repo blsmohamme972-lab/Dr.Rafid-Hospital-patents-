@@ -53,7 +53,7 @@ test("age must match date of birth", () => {
 test("impossible and future dates are caught", () => {
   const d = fresh();
   firstPatient(d).sections[0].date = "2026-02-30";
-  assert.match(checkAll(d, TODAY).join("\n"), /Echocardiography: date is not valid/);
+  assert.match(checkAll(d, TODAY).join("\n"), /Echocardiography: date is not a valid date/);
 
   const f = fresh();
   firstPatient(f).sections[0].date = "2026-12-20";
@@ -85,4 +85,33 @@ test('a "Critical" finding requires clinical.critical = true', () => {
   const d = fresh();
   firstPatient(d).clinical.items[0].priority = "Critical";
   assert.match(checkAll(d, TODAY).join("\n"), /critical is false but a finding is marked "Critical"/);
+});
+
+test('a missing unit or range is allowed only as null ("not stated in the report")', () => {
+  const d = fresh();
+  labRow(firstPatient(d), "Biochemistry", "Urea").unit = "";
+  assert.match(checkAll(d, TODAY).join("\n"), /Urea: unit is missing/);
+
+  const ok = fresh();
+  const urea = labRow(firstPatient(ok), "Biochemistry", "Urea");
+  urea.unit = null; urea.ref = null;
+  assert.deepEqual(checkAll(ok, TODAY), []);
+});
+
+test("yes/no results must be spelled exactly", () => {
+  const d = fresh();
+  firstPatient(d).sections.push({ type: "qual", title: "Virology", date: "2026-12-03", rows: [{ test: "HIV Ab", result: "negative" }] });
+  assert.match(checkAll(d, TODAY).join("\n"), /Virology \/ HIV Ab: result must be one of Negative, Positive/);
+});
+
+test("labelled dates (Sample / Reported) are each checked", () => {
+  const d = fresh();
+  firstPatient(d).sections.push({ type: "qual", title: "Virology", dates: [{ label: "Sample", date: "2026-12-03" }, { label: "Reported", date: "2026-13-05" }], rows: [{ test: "HIV Ab", result: "Negative" }] });
+  assert.match(checkAll(d, TODAY).join("\n"), /Virology: Reported date is not a valid date/);
+});
+
+test("a report needs a summary or a conclusion", () => {
+  const d = fresh();
+  delete firstPatient(d).summary;
+  assert.match(checkAll(d, TODAY).join("\n"), /needs a summary or a conclusion/);
 });

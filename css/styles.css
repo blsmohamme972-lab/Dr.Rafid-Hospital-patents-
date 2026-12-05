@@ -237,6 +237,9 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
   font-size: .95rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .date-missing { background: #fdebc8; color: #7a4d00; font-style: italic; font-weight: 600; }
+/* labelled dates (Sample / Reported) stack on the right */
+.dates { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; }
+.date-l { font-weight: 600; }
 
 /* summary */
 .sum-box {
@@ -285,6 +288,12 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 .pill-high, .pill-low { background: var(--red-bg); color: var(--red); }
 .pill-normal { background: var(--green-bg); color: var(--green); }
 .pill-unknown { background: var(--slate-bg); color: var(--slate); }
+.pill-eq { background: var(--amber-bg); color: #8f5a06; }
+/* a unit or range the report does not give: said plainly, never guessed */
+.lab .ns { color: var(--muted); font-style: italic; font-size: .92rem; }
+.tbl-note { margin-top: .5rem; font-size: .88rem; line-height: 1.45; color: var(--muted); }
+/* yes/no results (virology): Test | Result */
+.lab-qual .c-st { width: 40%; }
 
 /* echo */
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
@@ -318,6 +327,12 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 .conclusion span {
   display: block; margin-bottom: .1rem; font-size: .85rem; font-weight: 700; color: var(--navy-600);
   text-transform: uppercase; letter-spacing: .06em;
+}
+
+/* report conclusion (patient level) */
+.concl-box {
+  background: var(--navy-50); border-left: 3px solid var(--navy-600); border-radius: 3px .8rem .8rem 3px;
+  padding: .8rem 1rem; font-size: 1.05rem; line-height: 1.55; font-weight: 500; color: var(--text);
 }
 
 /* clinical significance — same columns as the report: Priority | Finding | Clinical note */
@@ -391,7 +406,7 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
   body { background: #fff; }
   .topbar, .chips, .foot-ok { display: none !important; }
   .wrap { max-width: none; padding: 0; }
-  .hero, .metric-em, .prio, .pill, .date, .sum-box, .tag, .crit, .lab tr > *, .ci-headrow {
+  .hero, .metric-em, .prio, .pill, .date, .sum-box, .concl-box, .tag, .crit, .lab tr > *, .ci-headrow {
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .hero { box-shadow: none; }
