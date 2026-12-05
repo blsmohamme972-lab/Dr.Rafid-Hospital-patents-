@@ -110,7 +110,7 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
             const want = {
               test: r.test, result: r.result, flag: r.flag === null ? "Not stated" : r.flag,
               unit: r.unit === null ? "" : unsup(r.unit),
-              ref: r.ref === null ? "Not stated" : `${r.ref[0]} – ${r.ref[1]}`,
+              ref: r.ref === null ? "Not stated" : r.ref[0] === null ? `< ${r.ref[1]}` : `${r.ref[0]} – ${r.ref[1]}`,
             };
             for (const k of Object.keys(want)) {
               if (shown[k] !== want[k]) fail(`${width}px ${p.patientNo} ${s.title} row ${i + 1} ${k}: shown "${shown[k]}", data "${want[k]}"`);
