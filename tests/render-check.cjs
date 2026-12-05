@@ -247,7 +247,9 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
   });
   await page.goto(base, { waitUntil: "networkidle" });
   if (!(await page.$(".pcard-bad"))) fail("broken record not flagged on the patient list");
-  if (await page.$("img.photo")) fail("missing photo was not replaced by the avatar");
+  // Only the first patient's photo is broken (333859): it must fall back to the avatar, while other photos still show.
+  if (await page.$('.pcard[href="#/patient/333859"] img.photo')) fail("missing photo was not replaced by the avatar");
+  if (!(await page.$('.pcard[href="#/patient/334028"] img.photo'))) fail("a working photo was hidden when another photo was missing");
   await page.click('.pcard[href="#/patient/333859"]');
   await page.waitForSelector(".hero");
   const warn = await page.$(".integrity");
