@@ -297,7 +297,7 @@
     return '<section class="card" id="' + id + '">' +
       cardHead(sectionIcon(s), s.title, sub, s.date) +
       '<div class="tbl-wrap"><table class="lab">' +
-        '<thead><tr><th>Test<span class="ref-m"> / Reference</span></th><th>Result</th><th class="c-ref">Reference</th><th class="c-st">Status</th></tr></thead>' +
+        '<thead><tr><th>Test</th><th>Result</th><th class="c-ref">Reference</th><th class="c-st">Status</th></tr></thead>' +
         "<tbody>" + rows.map(labRowHtml).join("") + "</tbody>" +
       "</table></div></section>";
   }
@@ -311,7 +311,7 @@
       : '<span class="pill pill-unknown">' + esc(f) + "</span>";
     var ref = Array.isArray(r.ref) ? esc(r.ref[0]) + " – " + esc(r.ref[1]) : "";
     return '<tr class="' + cls + '">' +
-      '<th scope="row" class="c-test">' + esc(r.test) + (ref ? '<span class="ref-m">Ref. ' + ref + "</span>" : "") + "</th>" +
+      '<th scope="row" class="c-test">' + esc(r.test) + "</th>" +
       '<td class="c-res"><span class="val">' + esc(r.result) + '</span> <span class="unit">' + rich(r.unit) + "</span></td>" +
       '<td class="c-ref">' + ref + "</td>" +
       '<td class="c-st">' + pill + "</td></tr>";
@@ -348,16 +348,19 @@
     return '<section class="card" id="sec-clinical">' +
       cardHead(I.clinical, "Clinical Significance of Findings", "", undefined) +
       '<div class="crit ' + (c.critical ? "crit-yes" : "crit-no") + '">' + (c.critical ? I.alert : I.shieldOk) + "<strong>" + esc(c.criticalText) + "</strong></div>" +
-      '<div class="ci-list">' + items.map(function (it) {
-        var k = String(it.priority).toLowerCase();
-        return '<article class="ci ci-' + esc(k) + '">' +
-          '<div class="ci-left"><span class="prio prio-' + esc(k) + '">' + esc(it.priority) + "</span></div>" +
-          '<div class="ci-body">' +
-            '<h3 class="ci-finding">' + rich(it.finding) + "</h3>" +
-            (it.detail ? '<p class="ci-detail">' + rich(it.detail) + "</p>" : "") +
+      '<div class="ci-list">' +
+        '<div class="ci ci-headrow" aria-hidden="true"><span>Priority</span><span>Finding</span><span>Clinical note</span></div>' +
+        items.map(function (it) {
+          var k = String(it.priority).toLowerCase();
+          return '<article class="ci ci-' + esc(k) + '">' +
+            '<div class="ci-left"><span class="prio prio-' + esc(k) + '">' + esc(it.priority) + "</span></div>" +
+            '<div class="ci-mid">' +
+              '<h3 class="ci-finding">' + rich(it.finding) + "</h3>" +
+              (it.detail ? '<p class="ci-detail">' + rich(it.detail) + "</p>" : "") +
+            "</div>" +
             '<p class="ci-note">' + rich(it.note) + "</p>" +
-          "</div></article>";
-      }).join("") + "</div>" +
+            "</article>";
+        }).join("") + "</div>" +
       (c.footnote ? '<p class="ci-foot">' + rich(c.footnote) + "</p>" : "") +
       "</section>";
   }

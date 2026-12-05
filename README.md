@@ -61,3 +61,5 @@ node tests/render-check.cjs      # needs Playwright + Chromium
 | `assets/` | Icons and self-hosted fonts (Inter, IBM Plex Sans Arabic, both under the SIL Open Font License) |
 
 The app makes no requests to outside servers: fonts and icons are served from the repository.
+
+**Text size** matches the original PDF report on a phone (about 8 px body text on a 412 px-wide screen). To make all text larger or smaller, change the one value `1.95vw` near the top of `css/styles.css`.
