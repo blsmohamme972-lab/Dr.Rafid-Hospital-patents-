@@ -110,8 +110,38 @@ test("labelled dates (Sample / Reported) are each checked", () => {
   assert.match(checkAll(d, TODAY).join("\n"), /Virology: Reported date is not a valid date/);
 });
 
-test("a report needs a summary or a conclusion", () => {
+test("summary and conclusion are optional, but never empty", () => {
   const d = fresh();
   delete firstPatient(d).summary;
-  assert.match(checkAll(d, TODAY).join("\n"), /needs a summary or a conclusion/);
+  assert.deepEqual(checkAll(d, TODAY), []);
+  firstPatient(d).conclusion = " ";
+  assert.match(checkAll(d, TODAY).join("\n"), /Conclusion is empty/);
+});
+
+test("a result without a range may have no status, but a result with a range must have one", () => {
+  const d = fresh();
+  const urea = labRow(firstPatient(d), "Biochemistry", "Urea");
+  urea.ref = null; urea.flag = null;
+  assert.deepEqual(checkAll(d, TODAY), []);
+
+  const e = fresh();
+  labRow(firstPatient(e), "Biochemistry", "Urea").flag = null;
+  assert.match(checkAll(e, TODAY).join("\n"), /Urea: flag must be High, Low or Normal/);
+});
+
+test("the same test entered twice is refused: only the most recent result is kept", () => {
+  const d = fresh();
+  firstPatient(d).sections.push({ type: "labs", title: "Repeat CBC", date: "2026-12-04", rows: [{ test: "hb", result: "15.0", unit: "g/dL", ref: ["12.0", "16.0"], flag: "Normal" }] });
+  assert.match(checkAll(d, TODAY).join("\n"), /hb appears in more than one section: keep only the most recent result/);
+});
+
+test('"olderThan" must name a newer section', () => {
+  const d = fresh();
+  const p = firstPatient(d);
+  p.sections.find((s) => s.title === "Carotid Doppler").olderThan = "Echocardiography"; // 29 Sep is older than 03 Dec
+  assert.deepEqual(checkAll(d, TODAY), []);
+  p.sections.find((s) => s.title === "Echocardiography").olderThan = "Carotid Doppler";
+  assert.match(checkAll(d, TODAY).join("\n"), /Echocardiography is not older than Carotid Doppler/);
+  p.sections.find((s) => s.title === "Echocardiography").olderThan = "Cath";
+  assert.match(checkAll(d, TODAY).join("\n"), /olderThan must name exactly one other section/);
 });

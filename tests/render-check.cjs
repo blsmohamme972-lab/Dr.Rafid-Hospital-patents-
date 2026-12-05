@@ -102,7 +102,7 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
           s.rows.forEach((r, i) => {
             const shown = rows[i] || {};
             const want = {
-              test: r.test, result: r.result, flag: r.flag,
+              test: r.test, result: r.result, flag: r.flag === null ? "Not stated" : r.flag,
               unit: r.unit === null ? "" : unsup(r.unit),
               ref: r.ref === null ? "Not stated" : `${r.ref[0]} – ${r.ref[1]}`,
             };
@@ -112,7 +112,13 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
             if (!shown.statusVisible) fail(`${width}px ${p.patientNo} ${s.title} ${r.test}: status not fully visible`);
           });
           const noted = !!(await page.$(`#sec-${si} .tbl-note`));
-          if (noted !== s.rows.some((r) => r.ref === null || r.unit === null)) fail(`${p.patientNo} ${s.title}: "Not stated" note shown/hidden wrongly`);
+          if (noted !== s.rows.some((r) => r.ref === null || r.unit === null || r.flag === null)) fail(`${p.patientNo} ${s.title}: "Not stated" note shown/hidden wrongly`);
+          // The line under the title must never say "all normal" when some results could not be classified.
+          const abn = s.rows.filter((r) => r.flag === "High" || r.flag === "Low").length;
+          const un = s.rows.filter((r) => r.flag === null).length;
+          const wantSub = abn ? `${abn} of ${s.rows.length} abnormal` : !un ? `All ${s.rows.length} within normal limits` : `No abnormal flags · ${un} not classified (no range)`;
+          const sub = squash(await page.innerText(`#sec-${si} .card-sub`));
+          if (sub !== wantSub) fail(`${p.patientNo} ${s.title}: subtitle "${sub}", expected "${wantSub}"`);
         } else if (s.type === "qual") {
           const rows = await qtables[q++].$$eval("tbody tr", (trs) => trs.map((tr) => {
             const pill = tr.querySelector(".pill");
@@ -128,7 +134,7 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
             if (shown.test !== r.test || shown.result !== r.result) fail(`${width}px ${p.patientNo} ${s.title} row ${i + 1}: shown "${shown.test}: ${shown.result}", data "${r.test}: ${r.result}"`);
             if (!shown.visible) fail(`${width}px ${p.patientNo} ${s.title} ${r.test}: result not fully visible`);
           });
-        } else if (s.type === "echo") {
+        } else if (s.type === "echo" || s.type === "report") {
           const metrics = s.metrics || [];
           if (!metrics.length && (await page.$(`#sec-${si} .metrics`))) fail(`${p.patientNo}: empty measurements strip shown`);
           // Tile labels are styled in capitals, so compare them case-insensitively.
@@ -136,7 +142,18 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
             if (!text.toLowerCase().includes(squash(`${m.label} ${m.value}${m.unit}`).toLowerCase())) fail(`${width}px ${p.patientNo}: missing echo metric ${m.label}`);
           });
           s.findings.forEach((f) => has(f, "echo finding"));
-          if (s.conclusion) has(s.conclusion, "conclusion");
+          if (s.conclusion) {
+            const box = squash(await page.innerText(`#sec-${si} .conclusion`));
+            const want = squash(`${s.conclusionLabel || "Conclusion"} ${plain(s.conclusion)}`);
+            if (box.toLowerCase() !== want.toLowerCase()) fail(`${p.patientNo} ${s.title}: closing line "${box}", data "${want}"`);
+          }
+          const older = await page.$(`#sec-${si} .older`);
+          if (s.olderThan) {
+            const newer = p.sections.find((x) => x.title === s.olderThan);
+            const want = `Older than the ${newer.title} of ${fmt(newer.date)}. Where they differ, rely on the newer report.`;
+            const shown = older ? squash(await older.innerText()) : "(no note)";
+            if (shown !== want) fail(`${p.patientNo} ${s.title}: older-report note "${shown}"`);
+          } else if (older) fail(`${p.patientNo} ${s.title}: older-report note shown without olderThan`);
         } else {
           s.items.forEach((f) => has(f, "finding"));
         }

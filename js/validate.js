@@ -12,7 +12,8 @@
   var SEXES = ["Male", "Female"];
   var FLAGS = ["High", "Low", "Normal"];
   var PRIORITIES = ["Critical", "Important", "Noteworthy", "Minor"];
-  var SECTION_TYPES = ["echo", "labs", "qual", "notes"];
+  // "report" = a written report with findings and a closing line (e.g. cardiac catheterization).
+  var SECTION_TYPES = ["echo", "report", "labs", "qual", "notes"];
   var ICONS = ["heart", "drop", "flask", "wave", "scan", "virus"];
   // Results of yes/no tests (e.g. virology), spelled exactly as reports print them.
   var QUAL_RESULTS = ["Negative", "Positive", "Non-reactive", "Reactive", "Equivocal"];
@@ -82,10 +83,9 @@
     if (p.photo !== undefined && p.photo !== "" && !(isStr(p.photo) && /^photos\/[A-Za-z0-9._-]+\.(jpe?g|png|webp)$/i.test(p.photo))) {
       add('Photo must be "" or a file inside photos/ (jpg, png or webp).');
     }
-    // A report has a summary at the top, a conclusion at the end, or both.
+    // An overall summary (top) and conclusion (end) are optional: original reports often have neither.
     if (p.summary !== undefined && !isFilled(p.summary)) add("Summary is empty.");
     if (p.conclusion !== undefined && !isFilled(p.conclusion)) add("Conclusion is empty.");
-    if (p.summary === undefined && p.conclusion === undefined) add("Report needs a summary or a conclusion.");
 
     var dob = parseIsoDate(p.dob);
     if (!dob) add("Date of birth is not a valid date (YYYY-MM-DD).");
@@ -133,8 +133,9 @@
             var okNum = true;
             if (!isStr(r.result) || !DECIMAL.test(r.result)) { add(rw + ": result must be a number written as text."); okNum = false; }
             if (r.ref === null) {
-              okNum = false; // nothing to check the flag against: it is shown exactly as reported
-              if (FLAGS.indexOf(r.flag) === -1) add(rw + ": flag must be High, Low or Normal.");
+              // No range: nothing to check a flag against. null = no status in the report either.
+              okNum = false;
+              if (r.flag !== null && FLAGS.indexOf(r.flag) === -1) add(rw + ": flag must be High, Low, Normal or null.");
             } else if (!Array.isArray(r.ref) || r.ref.length !== 2 || !DECIMAL.test(r.ref[0]) || !DECIMAL.test(r.ref[1])) {
               add(rw + ': reference must be ["low", "high"] numbers written as text.'); okNum = false;
             } else if (parseFloat(r.ref[0]) > parseFloat(r.ref[1])) {
@@ -148,7 +149,7 @@
               }
             }
           });
-        } else if (s.type === "echo") {
+        } else if (s.type === "echo" || s.type === "report") {
           if (s.metrics !== undefined && !Array.isArray(s.metrics)) add(where + ": metrics must be a list.");
           else (s.metrics || []).forEach(function (m, j) {
             if (!m || !isFilled(m.label) || !isStr(m.value) || !DECIMAL.test(m.value) || !isStr(m.unit)) {
@@ -157,6 +158,7 @@
           });
           if (!Array.isArray(s.findings) || !s.findings.every(isFilled)) add(where + ": findings must be a list of text.");
           if (s.conclusion !== undefined && !isFilled(s.conclusion)) add(where + ": conclusion is empty.");
+          if (s.conclusionLabel !== undefined && !isFilled(s.conclusionLabel)) add(where + ": conclusion label is empty.");
         } else if (s.type === "qual") {
           if (!Array.isArray(s.rows) || s.rows.length === 0) { add(where + ": no test rows."); return; }
           s.rows.forEach(function (r, j) {
@@ -167,6 +169,30 @@
         } else if (s.type === "notes") {
           if (!Array.isArray(s.items) || s.items.length === 0 || !s.items.every(isFilled)) add(where + ": items must be a list of text.");
         }
+      });
+    }
+
+    if (Array.isArray(p.sections)) {
+      // When a test was done more than once, only the most recent result is entered.
+      var seenTest = {};
+      p.sections.forEach(function (s) {
+        if (!s || (s.type !== "labs" && s.type !== "qual") || !Array.isArray(s.rows)) return;
+        s.rows.forEach(function (r) {
+          if (!r || !isFilled(r.test)) return;
+          var key = r.test.trim().toLowerCase();
+          if (seenTest[key]) add(r.test + " appears in more than one section: keep only the most recent result.");
+          seenTest[key] = true;
+        });
+      });
+      // An older report that overlaps a newer one names it, so the screen can say which one applies.
+      p.sections.forEach(function (s) {
+        if (!s || s.olderThan === undefined) return;
+        var where = isFilled(s.title) ? s.title : "Section";
+        var newer = p.sections.filter(function (x) { return x && x.title === s.olderThan; });
+        var mine = parseIsoDate(s.date), theirs = newer.length === 1 ? parseIsoDate(newer[0].date) : null;
+        if (newer.length !== 1) add(where + ': olderThan must name exactly one other section ("' + s.olderThan + '").');
+        else if (!mine || !theirs) add(where + ": olderThan needs a single date on both sections.");
+        else if (mine.time >= theirs.time) add(where + " is not older than " + s.olderThan + ".");
       });
     }
 

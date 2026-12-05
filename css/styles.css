@@ -232,6 +232,7 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 .card-sub { margin-top: .05rem; font-size: .95rem; font-weight: 500; }
 .sub-abn { color: var(--red); }
 .sub-ok { color: var(--green); }
+.sub-ns { color: var(--muted); }
 .date {
   flex: none; padding: .25rem .65rem; border-radius: .5rem; background: var(--date-bg); color: var(--date-text);
   font-size: .95rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;
@@ -329,6 +330,13 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
   text-transform: uppercase; letter-spacing: .06em;
 }
 
+/* an older report that overlaps a newer one */
+.older {
+  display: flex; align-items: flex-start; gap: .5rem; margin-bottom: .7rem; padding: .55rem .8rem; border-radius: .7rem;
+  background: var(--amber-bg); color: #7a4d00; font-size: .95rem; font-weight: 600; line-height: 1.4;
+}
+.older .ico { width: 1.25rem; height: 1.25rem; flex: none; margin-top: .05rem; }
+
 /* report conclusion (patient level) */
 .concl-box {
   background: var(--navy-50); border-left: 3px solid var(--navy-600); border-radius: 3px .8rem .8rem 3px;
@@ -406,7 +414,7 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
   body { background: #fff; }
   .topbar, .chips, .foot-ok { display: none !important; }
   .wrap { max-width: none; padding: 0; }
-  .hero, .metric-em, .prio, .pill, .date, .sum-box, .concl-box, .tag, .crit, .lab tr > *, .ci-headrow {
+  .hero, .metric-em, .prio, .pill, .date, .sum-box, .concl-box, .older, .tag, .crit, .lab tr > *, .ci-headrow {
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .hero { box-shadow: none; }
