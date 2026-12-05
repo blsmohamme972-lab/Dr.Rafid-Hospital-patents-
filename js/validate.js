@@ -212,7 +212,9 @@
             seenKind[x.kind] = true;
           }
           var d = x ? parseIsoDate(x.date) : null;
-          if (!d) add(w + ": date is not a valid date (YYYY-MM-DD).");
+          if (x && x.date === null) {
+            if (x.note === undefined) add(w + ": a missing date (null) needs a note saying why.");
+          } else if (!d) add(w + ": date is not a valid date (YYYY-MM-DD), or null with a note.");
           else {
             if (d.time > latestAllowed) add(w + ": date is in the future.");
             if (dob && d.time < dob.time) add(w + ": date is before date of birth.");
@@ -221,6 +223,11 @@
           var pointsOk = x && Array.isArray(x.comment) && x.comment.length > 0 && x.comment.every(isFilled);
           if (!x || (x.comment !== null && !isFilled(x.comment) && !pointsOk)) add(w + ": comment must be text, a list of points, or null when no comment is added.");
           if (x && x.note !== undefined && !isFilled(x.note)) add(w + ": note must be text when given.");
+          // "actual age: N years" written next to a machine's assumed age must be the patient's age.
+          [].concat(x && x.comment ? x.comment : [], x && x.note ? [x.note] : []).forEach(function (t) {
+            var m = isStr(t) ? /actual age: (\d+) years/i.exec(t) : null;
+            if (m && +m[1] !== p.age) add(w + ": says actual age " + m[1] + " years, but the patient's age is " + p.age + ".");
+          });
         });
       }
     }

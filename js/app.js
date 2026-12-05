@@ -420,7 +420,7 @@
       '<div class="img-grid' + (list.length ? " img-stack" : "") + '">' + IMAGING.map(function (k) {
         var x = list.filter(function (i) { return i && i.kind === k.kind; })[0];
         var head = '<div class="img-head"><span class="img-kind">' + esc(k.kind) + '<small>' + esc(k.name) + "</small></span>" +
-          (x ? '<span class="date"><time datetime="' + esc(x.date) + '">' + esc(fmtDate(x.date)) + "</time></span>" : "") + "</div>";
+          (x ? datesHtml(x) : "") + "</div>";
         if (!x) {
           return '<div class="img-tile img-empty" data-kind="' + esc(k.kind) + '">' + head +
             '<div class="img-ph">' + I.image + "<span>Not available yet</span></div></div>";
@@ -428,7 +428,7 @@
         return '<figure class="img-tile" data-kind="' + esc(k.kind) + '">' + head +
           (x.note !== undefined ? '<p class="img-note">' + rich(x.note) + "</p>" : "") +
           '<a class="img-link" href="' + esc(x.image) + '" target="_blank" rel="noopener">' +
-            '<img class="img-film" src="' + esc(x.image) + '" alt="' + esc(k.name + ", " + fmtDate(x.date)) + '">' +
+            '<img class="img-film" src="' + esc(x.image) + '" alt="' + esc(k.name + ", " + (x.date === null ? "date not stated" : fmtDate(x.date))) + '">' +
             '<span class="img-zoom">Tap to enlarge</span></a>' +
           (x.comment !== null && x.comment !== undefined
             ? aiReadHtml(k, x.comment)
