@@ -386,7 +386,7 @@ window.PREOP = {
           // Points read by AI from the photo: the machine's printed interpretation and measurements, word for word
           // (no units are printed). QT 337 is partly cut off on the photo; it agrees with QTc 431 at rate 98 (Bazett).
           comment: [
-            "Age not entered, assumed to be 50 years old for purpose of ECG interpretation",
+            "Age not entered, assumed to be 50 years old for purpose of ECG interpretation — **actual age: 20 years**",
             "Sinus tachycardia — rate> 99",
             "Ventricular premature complex — V complex w/ short R-R interval",
             "Probable right ventricular hypertrophy — prominent R or R' w/ RAD or RAE",

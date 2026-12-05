@@ -223,6 +223,11 @@
           var pointsOk = x && Array.isArray(x.comment) && x.comment.length > 0 && x.comment.every(isFilled);
           if (!x || (x.comment !== null && !isFilled(x.comment) && !pointsOk)) add(w + ": comment must be text, a list of points, or null when no comment is added.");
           if (x && x.note !== undefined && !isFilled(x.note)) add(w + ": note must be text when given.");
+          // "actual age: N years" written next to a machine's assumed age must be the patient's age.
+          [].concat(x && x.comment ? x.comment : [], x && x.note ? [x.note] : []).forEach(function (t) {
+            var m = isStr(t) ? /actual age: (\d+) years/i.exec(t) : null;
+            if (m && +m[1] !== p.age) add(w + ": says actual age " + m[1] + " years, but the patient's age is " + p.age + ".");
+          });
         });
       }
     }
