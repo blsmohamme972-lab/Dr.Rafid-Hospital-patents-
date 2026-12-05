@@ -58,6 +58,7 @@
     scan: svg('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="12" cy="12" rx="4" ry="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/>'),
     virus: svg('<circle cx="12" cy="12" r="4.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5v3.9M12 16.6v3.9M3.5 12h3.9M16.6 12h3.9M6 6l2.75 2.75M15.25 15.25L18 18M18 6l-2.75 2.75M8.75 15.25L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10.6" cy="11" r=".9" fill="currentColor"/><circle cx="13.3" cy="13.2" r=".9" fill="currentColor"/>'),
     conclusion: svg('<path d="M6 4.5h12a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9.5l1.6 1.6 2.9-3M14.5 9.5h1.5M8.5 15h7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+    ai: svg('<path d="M11 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM18.5 14.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3z" fill="currentColor"/>'),
     image: svg('<rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9 9.5c1.2.6 1.8.6 3 0 1.2.6 1.8.6 3 0M8.5 12.5c1.4.7 2.2.7 3.5 0 1.3.7 2.1.7 3.5 0M9 15.3c1.2.6 1.8.6 3 0 1.2.6 1.8.6 3 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'),
     summary: svg('<path d="M7 4h7l4 4v11.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 12h5M9.5 15.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
     clinical: svg('<path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.5v6M9 11.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
@@ -397,7 +398,20 @@
   }
 
   /** CXR and ECG, always last. An empty slot says so; a missing comment is never read as "normal". */
-  var IMAGING = [{ kind: "CXR", name: "Chest X-ray" }, { kind: "ECG", name: "Electrocardiogram" }];
+  var IMAGING = [
+    { kind: "CXR", name: "Chest X-ray", expert: "radiologist" },
+    { kind: "ECG", name: "Electrocardiogram", expert: "ECG expert" }
+  ];
+  /** A comment on an image is always shown as an AI reading, never as a confirmed report. */
+  function aiReadHtml(k, c) {
+    return '<figcaption class="img-comment ai-read">' +
+      '<div class="ai-head"><span class="ai-tag">' + I.ai + esc(k.kind) + " by AI eyes</span>" +
+      '<span class="ai-warn">Not confirmed by a human ' + esc(k.expert) + "</span></div>" +
+      (Array.isArray(c)
+        ? '<ul class="ai-points">' + c.map(function (t) { return "<li>" + rich(t) + "</li>"; }).join("") + "</ul>"
+        : '<p class="ai-text">' + rich(c) + "</p>") +
+      "</figcaption>";
+  }
   function imagingHtml(p) {
     var list = Array.isArray(p.imaging) ? p.imaging : [];
     // With any image, tiles stack at full width so a landscape ECG stays readable.
@@ -417,7 +431,7 @@
             '<img class="img-film" src="' + esc(x.image) + '" alt="' + esc(k.name + ", " + fmtDate(x.date)) + '">' +
             '<span class="img-zoom">Tap to enlarge</span></a>' +
           (x.comment !== null && x.comment !== undefined
-            ? '<figcaption class="img-comment">' + rich(x.comment) + "</figcaption>"
+            ? aiReadHtml(k, x.comment)
             : '<figcaption class="img-nocomment">No comment added. Read the original.</figcaption>') +
           "</figure>";
       }).join("") + "</div></section>";

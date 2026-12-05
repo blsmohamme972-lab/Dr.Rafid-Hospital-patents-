@@ -194,8 +194,20 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
         if (!t.includes(fmt(x.date))) fail(`${p.patientNo}: ${kind} date ${fmt(x.date)} not shown`);
         const img = await tile.$eval("img.img-film", (i) => ({ ok: i.complete && i.naturalWidth > 0, src: i.getAttribute("src"), href: i.parentNode.getAttribute("href") })).catch(() => ({ ok: false }));
         if (!img.ok || img.src !== x.image || img.href !== x.image) fail(`${width}px ${p.patientNo}: ${kind} image ${x.image} did not load`);
-        const wantText = x.comment === null ? "No comment added. Read the original." : squash(plain(x.comment));
-        if (!t.includes(wantText)) fail(`${p.patientNo}: ${kind} comment shown wrongly`);
+        if (x.comment === null) {
+          if (!t.includes("No comment added. Read the original.")) fail(`${p.patientNo}: ${kind} missing comment not said plainly`);
+        } else {
+          // Always under the violet "<kind> by AI eyes" label with the not-confirmed warning; a list stays a list.
+          const ai = await tile.$eval(".ai-read", (f) => ({
+            tag: f.querySelector(".ai-tag")?.innerText ?? "", bg: f.querySelector(".ai-tag") ? getComputedStyle(f.querySelector(".ai-tag")).backgroundColor : "",
+            warn: f.querySelector(".ai-warn")?.innerText ?? "", li: [...f.querySelectorAll(".ai-points li")].map((l) => l.innerText),
+            text: f.querySelector(".ai-text")?.innerText ?? null
+          })).catch(() => null);
+          const list = Array.isArray(x.comment), expert = kind === "ECG" ? "ECG expert" : "radiologist";
+          const wantLi = list ? x.comment.map((c) => squash(plain(c))) : [];
+          if (!ai || squash(ai.tag) !== `${kind} by AI eyes` || ai.bg !== "rgb(109, 74, 216)" || squash(ai.warn) !== `Not confirmed by a human ${expert}`) fail(`${p.patientNo}: ${kind} comment is not labelled as an unconfirmed AI reading`);
+          else if (JSON.stringify(ai.li.map(squash)) !== JSON.stringify(wantLi) || (list ? ai.text !== null : squash(ai.text ?? "") !== squash(plain(x.comment)))) fail(`${p.patientNo}: ${kind} comment shown wrongly`);
+        }
         const note = await tile.$eval(".img-note", (n) => n.innerText).catch(() => null);
         if ((x.note === undefined) !== (note === null) || (note !== null && squash(note) !== squash(plain(x.note)))) fail(`${p.patientNo}: ${kind} note shown wrongly`);
         // Shown in its own shape at full tile width (no black bands), unless capped by the height limit.
