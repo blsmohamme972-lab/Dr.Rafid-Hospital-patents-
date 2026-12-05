@@ -197,6 +197,20 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 .idgrid > div + div { border-left: 1px solid rgba(255, 255, 255, .14); }
 .idgrid dt { font-size: .9rem; text-transform: uppercase; letter-spacing: .06em; color: rgba(255, 255, 255, .65); font-weight: 600; }
 .idgrid dd { margin: .2rem 0 0; font-size: 1.2rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.contacts {
+  margin: .7rem 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .14); border-radius: 1.1rem;
+}
+.contacts > div { padding: .7rem .4rem; }
+.contacts > div + div { border-left: 1px solid rgba(255, 255, 255, .14); }
+.contacts dt { font-size: .9rem; text-transform: uppercase; letter-spacing: .06em; color: rgba(255, 255, 255, .65); font-weight: 600; }
+.contacts dd { margin: .2rem 0 0; }
+.tel {
+  display: inline-flex; align-items: center; gap: .35rem; color: #fff; text-decoration: none;
+  font-size: 1.2rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.tel .ico { color: #8fd3a8; }
+.tel:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: .3rem; }
 .hero-center { margin-top: .9rem; font-size: .95rem; color: rgba(255, 255, 255, .62); }
 
 /* ---------- Section chips (kept finger-sized) ---------- */

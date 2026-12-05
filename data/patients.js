@@ -11,6 +11,8 @@
  *    A range printed only as "< 34" is written [null, "34"] (shown "< 34"; Normal only below 34).
  *  - "age" must match "dob" on the date of the most recent dated section (or "ageAsOf").
  *  - "photo" is optional: a file in photos/ (e.g. "photos/333859.jpg"), or "" for the avatar.
+ *  - "contacts" is optional: [{ label: "Patient", phone: "07701234567" }]. Phone = 11 digits starting 07,
+ *    no spaces (shown as 0770 123 4567; tapping it calls the number).
  *  - If the report prints no unit, reference range or status, write null: the app shows "Not stated".
  *    Never fill one in from memory.
  *  - A test done more than once: enter only the result with the most recent date.
@@ -256,6 +258,11 @@ window.PREOP = {
       age: 20,
       dob: "2006-01-01",
       photo: "",
+      // Phone numbers from a handwritten note (5 Dec 2026), confirmed by the care team.
+      contacts: [
+        { label: "Patient", phone: "07704077903" },
+        { label: "Family contact", phone: "07733443744" }
+      ],
       // Entered from the original papers (photographed), not from a typed summary.
       source: "Original reports: echocardiography, cardiac catheterization, laboratory, abdominal ultrasound",
 

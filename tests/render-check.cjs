@@ -71,6 +71,18 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
         if (!loaded) fail(`${width}px ${p.patientNo}: photo ${p.photo} did not load`);
       }
       if ((await page.innerText(".hero-name")).trim() !== p.nameAr) fail(`${p.patientNo}: name mismatch`);
+      // Phone numbers: same digits as the data, the right label, and a call link to exactly that number.
+      const shownContacts = await page.$$eval(".hero .contacts > div", (els) => els.map((e) => ({
+        label: e.querySelector("dt").innerText.trim(), text: e.querySelector(".tel").innerText.trim(), href: e.querySelector(".tel").getAttribute("href")
+      })));
+      const wantContacts = p.contacts || [];
+      if (shownContacts.length !== wantContacts.length) fail(`${width}px ${p.patientNo}: ${shownContacts.length} phone numbers shown, data has ${wantContacts.length}`);
+      wantContacts.forEach((c, i) => {
+        const s = shownContacts[i] || {};
+        if ((s.label || "").toLowerCase() !== c.label.toLowerCase()) fail(`${width}px ${p.patientNo} contact ${i + 1}: label "${s.label}", data "${c.label}"`);
+        if ((s.text || "").replace(/\s/g, "") !== c.phone) fail(`${width}px ${p.patientNo} contact ${i + 1}: shown "${s.text}", data "${c.phone}"`);
+        if (s.href !== "tel:" + c.phone) fail(`${width}px ${p.patientNo} contact ${i + 1}: call link "${s.href}", data "${c.phone}"`);
+      });
       has(p.patientNo, "patient no."); has(p.barcode, "barcode"); has(p.sex, "sex"); has(p.age + " years", "age");
       if (p.summary) has(p.summary, "summary");
       if (!!p.summary !== !!(await page.$("#sec-summary"))) fail(`${p.patientNo}: summary card shown/hidden wrongly`);

@@ -66,6 +66,7 @@
     down: svg('<path d="M12 18l6-9H6z" fill="currentColor"/>', "ico-sm"),
     ok: svg('<path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', "ico-sm"),
     shieldOk: svg('<path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+    phone: svg('<path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor"/>', "ico-sm"),
     alert: svg('<path d="M12 4l9 16H3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')
   };
   var SECTION_ICON = { echo: "heart", labs: "flask", qual: "virus", notes: "wave" };
@@ -240,6 +241,16 @@
       "<ul>" + list.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") + "</ul></div>";
   }
 
+  // 07701234567 -> "0770 123 4567"; the digits are never changed, and tapping the number calls it.
+  function phoneText(n) { return /^0\d{10}$/.test(n) ? n.slice(0, 4) + " " + n.slice(4, 7) + " " + n.slice(7) : n; }
+  function contactsHtml(p) {
+    var list = Array.isArray(p.contacts) ? p.contacts : [];
+    if (!list.length) return "";
+    return '<dl class="contacts">' + list.map(function (c) {
+      return "<div><dt>" + esc(c.label) + '</dt><dd><a class="tel" href="tel:' + esc(c.phone) + '">' + I.phone +
+        "<span>" + esc(phoneText(c.phone)) + "</span></a></dd></div>";
+    }).join("") + "</dl>";
+  }
   function heroHtml(p) {
     return '<section class="hero">' +
       '<div class="hero-photo">' + photoHtml(p) + "</div>" +
@@ -250,6 +261,7 @@
         "<div><dt>Barcode</dt><dd>" + esc(p.barcode) + "</dd></div>" +
         "<div><dt>DOB</dt><dd>" + esc(fmtDate(p.dob)) + "</dd></div>" +
       "</dl>" +
+      contactsHtml(p) +
       '<p class="hero-center">' + esc(DATA.center) + "</p>" +
       "</section>";
   }

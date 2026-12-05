@@ -90,6 +90,22 @@ test("two patients can never share a patient number", () => {
   assert.match(checkAll(d, TODAY).join("\n"), /Patient No\. 333859 is used by more than one patient/);
 });
 
+test("phone numbers: 11 digits starting 07, labelled, never listed twice", () => {
+  const d = fresh();
+  const z = d.patients.find((p) => p.patientNo === "333824");
+  assert.deepEqual(V.validatePatient(z, TODAY), []);
+  const errsWith = (contacts) => V.validatePatient({ ...z, contacts }, TODAY);
+  assert.match(errsWith([{ label: "Patient", phone: "0770407790" }]).join(" "), /11 digits starting 07/);   // a digit dropped
+  assert.match(errsWith([{ label: "Patient", phone: "077040779033" }]).join(" "), /11 digits starting 07/); // a digit added
+  assert.match(errsWith([{ label: "Patient", phone: "0770 407 7903" }]).join(" "), /no spaces/);
+  assert.match(errsWith([{ label: "Patient", phone: 7704077903 }]).join(" "), /11 digits starting 07/);
+  assert.match(errsWith([{ label: "", phone: "07704077903" }]).join(" "), /label is missing/);
+  assert.match(errsWith([{ label: "A", phone: "07704077903" }, { label: "B", phone: "07704077903" }]).join(" "), /listed twice/);
+  assert.match(errsWith([]).join(" "), /contacts must be a list/);
+  const none = { ...z }; delete none.contacts;
+  assert.deepEqual(V.validatePatient(none, TODAY), []);
+});
+
 test("a photo path that does not exist is caught", () => {
   const d = fresh();
   firstPatient(d).photo = "photos/does-not-exist.jpg";
