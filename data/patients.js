@@ -13,6 +13,8 @@
  *  - If the report prints no unit, reference range or status, write null: the app shows "Not stated".
  *    Never fill one in from memory.
  *  - A test done more than once: enter only the result with the most recent date.
+ *  - Every patient gets a clinical-significance table at the end. If the report has none,
+ *    compile one from the reports (findings and dates as written) and set compiled: true.
  *    An older report that overlaps a newer one gets olderThan: "<newer section title>".
  *  - **double asterisks** mark text that is bold in the report.
  */
@@ -307,7 +309,47 @@ window.PREOP = {
             "Severe gaseous abdomen"
           ]
         }
-      ]
+      ],
+
+      // Her reports contain no clinical-significance table: this one is compiled from them (compiled: true).
+      clinical: {
+        compiled: true,
+        critical: false,
+        criticalText: "No critical (panic) values identified among results with reference ranges.",
+        items: [
+          {
+            priority: "Important",
+            finding: "Severe RVOTO",
+            detail: "Echo 03 Dec 2026; cath 12 Oct 2026",
+            note: "Cath recommendation: for surgery."
+          },
+          {
+            priority: "Important",
+            finding: "Small restrictive VSD",
+            detail: "Echo 03 Dec 2026",
+            note: "The older cath (12 Oct 2026) reported a moderate-size SA-VSD; the newer echo applies."
+          },
+          {
+            priority: "Noteworthy",
+            finding: "Mild AR, RCC prolapsed",
+            detail: "Aortogram, 12 Oct 2026",
+            note: "Coronary origin and flow normal."
+          },
+          {
+            priority: "Noteworthy",
+            finding: "Dilated right side of the heart",
+            detail: "Echo 03 Dec 2026",
+            note: "No PH, no PDA, no CoA."
+          },
+          {
+            priority: "Minor",
+            finding: "Pending results: RBS, T3, T4, TSH",
+            detail: "",
+            note: "Requested by the doctor; no results in the reports received."
+          }
+        ],
+        footnote: "All results with a reference range (CBC, ALP) are within it. Urea, creatinine, ALT, AST, direct bilirubin and MXD# are printed without ranges. Virology is negative."
+      }
     }
   ]
 };

@@ -290,7 +290,7 @@
     return '<div class="card-head">' +
       '<span class="card-ico">' + icon + "</span>" +
       '<div class="card-tt"><h2>' + esc(title) + "</h2>" + (sub ? '<p class="card-sub">' + sub + "</p>" : "") + "</div>" +
-      badges + "</div>";
+      (badges || "") + "</div>";
   }
 
   function sectionHtml(s, i, all) {
@@ -407,7 +407,7 @@
   function clinicalHtml(c) {
     var items = Array.isArray(c.items) ? c.items : [];
     return '<section class="card" id="sec-clinical">' +
-      cardHead(I.clinical, "Clinical Significance of Findings", "", undefined) +
+      cardHead(I.clinical, "Clinical Significance of Findings", "", "") +
       '<div class="crit ' + (c.critical ? "crit-yes" : "crit-no") + '">' + (c.critical ? I.alert : I.shieldOk) + "<strong>" + esc(c.criticalText) + "</strong></div>" +
       '<div class="ci-list">' +
         '<div class="ci ci-headrow" aria-hidden="true"><span>Priority</span><span>Finding</span><span>Clinical note</span></div>' +
@@ -423,6 +423,8 @@
             "</article>";
         }).join("") + "</div>" +
       (c.footnote ? '<p class="ci-foot">' + rich(c.footnote) + "</p>" : "") +
+      // A table the report did not contain, prepared from the reports above, says so.
+      (c.compiled ? '<p class="ci-compiled">Compiled from the reports above; not part of the original reports.</p>' : "") +
       "</section>";
   }
 

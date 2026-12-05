@@ -60,6 +60,8 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
       const has = (s, what) => { if (!text.includes(squash(unsup(plain(s))))) fail(`${width}px ${p.patientNo}: missing ${what}: "${s}"`); };
 
       if (await page.$(".integrity")) fail(`${width}px ${p.patientNo}: integrity warning shown`);
+      const stray = (await page.innerText("body")).match(/\b(undefined|null|NaN)\b|\[object /);
+      if (stray) fail(`${width}px ${p.patientNo}: stray "${stray[0]}" text on screen`);
       if (p.photo) {
         const loaded = await page.$eval(".hero", (h) => { const img = h.querySelector("img.photo"); return !!img && img.complete && img.naturalWidth > 0; });
         if (!loaded) fail(`${width}px ${p.patientNo}: photo ${p.photo} did not load`);
@@ -163,6 +165,7 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
         has(c.criticalText, "critical text");
         c.items.forEach((it) => { has(it.finding, "clinical finding"); if (it.detail) has(it.detail, "clinical detail"); has(it.note, "clinical note"); });
         if (c.footnote) has(c.footnote, "footnote");
+        if (!!c.compiled !== !!(await page.$("#sec-clinical .ci-compiled"))) fail(`${p.patientNo}: "compiled" note shown/hidden wrongly`);
       } else if (await page.$("#sec-clinical")) fail(`${p.patientNo}: clinical card shown without data`);
 
       const unchecked = p.sections.filter((s) => s.type === "labs").flatMap((s) => s.rows).filter((r) => r.ref === null).length;

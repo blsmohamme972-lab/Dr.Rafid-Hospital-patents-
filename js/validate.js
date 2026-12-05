@@ -226,6 +226,7 @@
         add('clinical.critical is false but a finding is marked "Critical".');
       }
       if (c.footnote !== undefined && !isStr(c.footnote)) add("clinical.footnote must be text.");
+      if (c.compiled !== undefined && typeof c.compiled !== "boolean") add("clinical.compiled must be true or false.");
     }
     return errs;
   }

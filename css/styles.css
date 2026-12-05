@@ -377,6 +377,7 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 }
 .ci-note { font-size: 1rem; line-height: 1.5; color: var(--text-2); }
 .ci-foot { margin-top: .8rem; font-size: 1rem; color: var(--muted); }
+.ci-compiled { margin-top: .6rem; font-size: .88rem; font-style: italic; color: var(--muted); }
 
 /* integrity alert */
 .integrity {
