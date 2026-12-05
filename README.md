@@ -33,6 +33,7 @@ Results are stored as text (`"7.80"`, `"12.0"`) so they appear exactly as printe
 ## Adding a patient
 
 1. Optional: put the photo in `photos/`, named after the patient number, e.g. `photos/333859.jpg` (square, under 300 KB).
+   Optional phone numbers: `contacts: [{ label: "Patient", phone: "07701234567" }]`. Each phone is 11 digits starting 07, with no spaces (the check refuses a missing or extra digit). It is shown under the patient's details as *0770 123 4567*, and tapping it calls the number. The repository is public, so anything added here can be seen on GitHub.
 2. Copy an existing patient block in `data/patients.js` and replace every value with the new report's values, word for word.
    Section types: `echo`, `report` (written report, e.g. catheterization), `labs`, `qual` (yes/no results), `notes`. A report can have a `summary` at the top, a `conclusion` at the end, or both, and an optional `clinical` table.
    Every patient gets a **clinical-significance table** at the end. If the report has none, compile one from the reports (findings and dates as written, nothing added) and set `compiled: true`: the table then says *"Compiled from the reports above; not part of the original reports."*

@@ -90,6 +90,22 @@
     if (p.photo !== undefined && p.photo !== "" && !(isStr(p.photo) && /^photos\/[A-Za-z0-9._-]+\.(jpe?g|png|webp)$/i.test(p.photo))) {
       add('Photo must be "" or a file inside photos/ (jpg, png or webp).');
     }
+    // Phone numbers are optional: a list of { label, phone }, e.g. { label: "Patient", phone: "07701234567" }.
+    // An Iraqi mobile number is exactly 11 digits starting 07, so a dropped or extra digit is caught.
+    if (p.contacts !== undefined) {
+      if (!Array.isArray(p.contacts) || p.contacts.length === 0) add("contacts must be a list of { label, phone }.");
+      else {
+        var seenPhones = {};
+        p.contacts.forEach(function (c, i) {
+          var cw = "Contact " + (i + 1);
+          if (!c || typeof c !== "object") { add(cw + ": invalid entry."); return; }
+          if (!isFilled(c.label)) add(cw + ": label is missing (e.g. Patient).");
+          if (!isStr(c.phone) || !/^07\d{9}$/.test(c.phone)) add(cw + ": phone must be 11 digits starting 07, with no spaces (e.g. 07701234567).");
+          else if (seenPhones[c.phone]) add(cw + ": phone " + c.phone + " is listed twice.");
+          else seenPhones[c.phone] = true;
+        });
+      }
+    }
     // An overall summary (top) and conclusion (end) are optional: original reports often have neither.
     if (p.summary !== undefined && !isFilled(p.summary)) add("Summary is empty.");
     if (p.conclusion !== undefined && !isFilled(p.conclusion)) add("Conclusion is empty.");
