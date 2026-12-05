@@ -400,9 +400,10 @@
   var IMAGING = [{ kind: "CXR", name: "Chest X-ray" }, { kind: "ECG", name: "Electrocardiogram" }];
   function imagingHtml(p) {
     var list = Array.isArray(p.imaging) ? p.imaging : [];
+    // With any image, tiles stack at full width so a landscape ECG stays readable.
     return '<section class="card" id="sec-imaging">' +
       cardHead(I.image, "CXR & ECG", "", "") +
-      '<div class="img-grid">' + IMAGING.map(function (k) {
+      '<div class="img-grid' + (list.length ? " img-stack" : "") + '">' + IMAGING.map(function (k) {
         var x = list.filter(function (i) { return i && i.kind === k.kind; })[0];
         var head = '<div class="img-head"><span class="img-kind">' + esc(k.kind) + '<small>' + esc(k.name) + "</small></span>" +
           (x ? '<span class="date"><time datetime="' + esc(x.date) + '">' + esc(fmtDate(x.date)) + "</time></span>" : "") + "</div>";
@@ -411,6 +412,7 @@
             '<div class="img-ph">' + I.image + "<span>Not available yet</span></div></div>";
         }
         return '<figure class="img-tile" data-kind="' + esc(k.kind) + '">' + head +
+          (x.note !== undefined ? '<p class="img-note">' + rich(x.note) + "</p>" : "") +
           '<a class="img-link" href="' + esc(x.image) + '" target="_blank" rel="noopener">' +
             '<img class="img-film" src="' + esc(x.image) + '" alt="' + esc(k.name + ", " + fmtDate(x.date)) + '">' +
             '<span class="img-zoom">Tap to enlarge</span></a>' +

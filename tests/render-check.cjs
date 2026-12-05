@@ -196,7 +196,20 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
         if (!img.ok || img.src !== x.image || img.href !== x.image) fail(`${width}px ${p.patientNo}: ${kind} image ${x.image} did not load`);
         const wantText = x.comment === null ? "No comment added. Read the original." : squash(plain(x.comment));
         if (!t.includes(wantText)) fail(`${p.patientNo}: ${kind} comment shown wrongly`);
+        const note = await tile.$eval(".img-note", (n) => n.innerText).catch(() => null);
+        if ((x.note === undefined) !== (note === null) || (note !== null && squash(note) !== squash(plain(x.note)))) fail(`${p.patientNo}: ${kind} note shown wrongly`);
+        // Shown in its own shape at full tile width (no black bands), unless capped by the height limit.
+        const fit = await tile.$eval("img.img-film", (i) => {
+          const r = i.getBoundingClientRect(), k = i.naturalWidth / i.naturalHeight;
+          const shownW = Math.min(r.width, r.height * k), shownH = Math.min(r.height, r.width / k);
+          return { fills: shownW >= r.width * 0.98 && shownH >= r.height * 0.98, capped: r.height >= innerHeight * 0.74, wide: r.width / i.closest(".img-tile").clientWidth };
+        }).catch(() => null);
+        if (!fit || (!fit.fills && !fit.capped) || fit.wide < 0.85) fail(`${width}px ${p.patientNo}: ${kind} image is not shown in its own shape at full width`);
       }
+      // Once a patient has any image, tiles stack at full width; with none, the two empty slots sit side by side.
+      const tileW = await page.$eval("#sec-imaging .img-grid", (g) => [...g.children].map((c) => c.getBoundingClientRect().width / g.clientWidth));
+      const stacked = tileW.every((w) => w > 0.99), side = tileW.every((w) => w < 0.6);
+      if ((p.imaging || []).length ? !stacked : !side) fail(`${width}px ${p.patientNo}: CXR & ECG tiles laid out wrongly (${tileW.map((w) => w.toFixed(2))})`);
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       if (overflow) fail(`${width}px ${p.patientNo}: page scrolls sideways`);
