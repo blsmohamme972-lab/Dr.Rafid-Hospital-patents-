@@ -589,18 +589,19 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 .overview-kicker .ico { width: 17px; height: 17px; }
 .overview h2 { margin: 6px 0; font-size: clamp(18px, 4.4vw, 26px); line-height: 1.15; color: var(--navy-900); }
 .overview-note { color: #465b75; font-size: clamp(12px, 2.5vw, 14px); line-height: 1.45; }
-.overview-tabs { display: flex; gap: 3px; padding: 3px; margin: 13px 0 9px; border-radius: 10px; background: #eaf0f6; }
-.overview-tabs button {
-  flex: 1; padding: 7px 2px; min-height: 39px; border: 0; color: var(--navy-800); background: transparent;
-  cursor: pointer; font-size: clamp(11px, 3vw, 14px); font-weight: 650; border-radius: 8px;
-}
-.overview-tabs button[aria-pressed="true"] { background: var(--navy-900); color: white; }
-.overview-figure { margin: 0; }
+.overview-figure { margin: 12px 0 0; }
 .overview-zoom {
   display: block; border: 0; border-radius: 10px; overflow: hidden; padding: 0; width: 100%;
   cursor: zoom-in; background: #091b2c; color: white;
 }
+.overview-zoom:focus-visible { outline: 3px solid #2984ce; outline-offset: 2px; }
+.overview-hint {
+  display: block; padding: 6px; color: #bfe5fa; background: #102d42; font-size: 12px; font-weight: 600;
+}
 .overview-zoom img, .film-stage img { display: block; width: 100%; height: auto; }
+.film-stage[data-zoom="0"] img {
+  max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); object-fit: contain;
+}
 .overview-figure figcaption { margin-top: 8px; font-size: clamp(13px, 2.8vw, 15px); line-height: 1.45; }
 .overview-figure figcaption span { font-size: clamp(11px, 2.25vw, 13px); font-weight: 600; color: var(--muted); }
 .overview-figure ul { padding-left: 1.25em; margin: 6px 0; }
@@ -611,10 +612,10 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
   font-size: clamp(12px, 2.6vw, 14px); line-height: 1.4; border-radius: 3px 9px 9px 3px; background: #fff4dc;
 }
 @media print {
-  .overview-tabs { display: none; }
-  .overview .overview-figure[hidden] { display: block !important; }
+  .overview-hint { display: none; }
   .overview.card { break-inside: auto; }
-  .overview-figure { break-inside: avoid; margin: 10px 0; }
-  .overview-zoom { max-width: 137mm; margin: auto; }
+  .overview-figure { margin: 10px 0; }
+  .overview-zoom { max-width: 137mm; margin: auto; break-inside: avoid; break-after: avoid; }
+  .overview-figure li, .overview-caution { break-inside: avoid; }
   .overview-figure figcaption, .overview-note, .overview-caution { font-size: 10pt; }
 }

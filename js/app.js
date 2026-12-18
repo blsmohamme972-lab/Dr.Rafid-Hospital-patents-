@@ -244,10 +244,12 @@
     return copy;
   }
   function checkOverview(o) {
+    function dimension(n) { return Number.isSafeInteger(n) && n > 0 && n <= 8192; }
     if (!o || ![o.title, o.subtitle, o.notice, o.caution].every(function (v) { return typeof v === "string" && v; }) ||
         !Array.isArray(o.panels) || !o.panels.length || o.panels.length > 6 ||
         !o.panels.every(function (s) {
           return s && [s.tab, s.alt, s.source, s.vector].every(function (v) { return typeof v === "string" && v; }) &&
+            ((s.width === undefined && s.height === undefined) || (dimension(s.width) && dimension(s.height))) &&
             /^[a-zA-Z0-9+/]+={0,2}$/.test(s.vector) && Array.isArray(s.points) &&
             s.points.every(function (v) { return typeof v === "string"; });
         })) throw new Error("Invalid overview");
@@ -333,7 +335,7 @@
           '<span class="lock-mark">' + I.lock + '</span>' +
           '<h1 id="lock-title">' + (embeddedCopy ? "Private imaging review" : "Private patient") + '</h1><p>Record ' + esc(id) + '</p>' +
           (embeddedCopy ? '<p>Offline copy · Verify against the current chart.</p>' :
-            hosted ? '<p class="auto-imaging">Illustrations and images open automatically with your key.</p>' :
+            hosted ? '<p class="auto-imaging">Your key opens the combined illustration and all study images automatically.</p>' :
             '<div class="imaging-picker">' +
             '<label class="select-copy">Add imaging from device<input id="imaging-file" type="file" accept=".html,text/html"></label>' +
             '<p id="imaging-status" role="status">Optional. Select the protected HTML copy before entering your key.</p>' +
@@ -648,38 +650,29 @@
     return '<section class="card overview" id="sec-overview">' +
       '<div class="overview-kicker">' + I.heart + esc(o.subtitle) + '</div><h2>' + esc(o.title) + '</h2>' +
       '<p class="overview-note">' + esc(o.notice) + '</p>' +
-      '<div class="overview-tabs" role="group" aria-label="Illustration views">' +
       o.panels.map(function (s, n) {
-        return '<button type="button" aria-pressed="' + (n === 0) + '" aria-controls="view-' + n + '">' + esc(s.tab) + '</button>';
-      }).join("") + '</div>' +
-      o.panels.map(function (s, n) {
-        // A passive image context is used for vector artwork. Never insert SVG source as markup.
-        return '<figure class="overview-figure" id="view-' + n + '"' + (n ? " hidden" : "") + '>' +
-          '<button class="overview-zoom" type="button" aria-label="Enlarge ' + esc(s.tab) + '">' +
-          '<img width="760" height="720" src="data:image/svg+xml;base64,' + s.vector + '" alt="' + esc(s.alt) + '"></button>' +
-          '<figcaption><span>' + esc(s.source) + '</span><ul>' +
+        // A combined drawing has one viewport. Older offline copies can have several
+        // figures, all visible. Keep each SVG in a passive image context.
+        return '<figure class="overview-figure">' +
+          '<button class="overview-zoom" type="button" data-title="' + esc(s.tab) + '" aria-haspopup="dialog" aria-label="Enlarge ' + esc(s.tab) + '">' +
+          '<img width="' + (s.width || 760) + '" height="' + (s.height || 720) + '" src="data:image/svg+xml;base64,' +
+          s.vector + '" alt="' + esc(s.alt) + '">' +
+          '<span class="overview-hint" aria-hidden="true">Tap to enlarge</span></button>' +
+          '<figcaption><span>' + esc(s.source) + '</span>' +
+          (n === 0 ? '<p class="overview-caution">' + esc(o.caution) + '</p>' : '') + '<ul>' +
           s.points.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join("") + '</ul></figcaption></figure>';
       }).join("") +
-      '<p class="overview-caution">' + esc(o.caution) + '</p>' +
       '<p role="alert" id="copy-warning" hidden>Storage unavailable. Reattach the file next time.</p></section>';
   }
 
   function wireOverview(dialog, openView) {
     var root = document.getElementById("sec-overview");
     if (!root) return;
-    var tabs = root.querySelectorAll(".overview-tabs button");
-    var figures = root.querySelectorAll("figure");
-    tabs.forEach(function (tab, idx) {
-      tab.onclick = function () {
-        tabs.forEach(function (other, j) {
-          other.setAttribute("aria-pressed", String(idx === j));
-          figures[j].hidden = idx !== j;
-        });
-      };
-      figures[idx].querySelector("button").onclick = function () {
-        var image = figures[idx].querySelector("img").cloneNode(false);
+    root.querySelectorAll(".overview-zoom").forEach(function (button) {
+      button.onclick = function () {
+        var image = button.querySelector("img").cloneNode(false);
         dialog.querySelector(".film-stage").replaceChildren(image);
-        openView(tab.textContent);
+        openView(button.dataset.title);
       };
     });
   }
