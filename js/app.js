@@ -388,7 +388,7 @@
         }
         renderRecord(record, true);
         document.getElementById("lock-record").addEventListener("click", relock);
-        if (copy) wireStudies(record.studies, opened.key, id, copy.films);
+        if (copy) wireStudies(record.studies, opened.key, id, copy.films, record.overview);
         if (picker) picker.save(copy);
       } catch (error) {
         if (!form.isConnected) return relock();
@@ -650,29 +650,33 @@
     return '<section class="card overview" id="sec-overview">' +
       '<div class="overview-kicker">' + I.heart + esc(o.subtitle) + '</div><h2>' + esc(o.title) + '</h2>' +
       '<p class="overview-note">' + esc(o.notice) + '</p>' +
-      o.panels.map(function (s, n) {
+      o.panels.map(function (s) {
         // A combined drawing has one viewport. Older offline copies can have several
         // figures, all visible. Keep each SVG in a passive image context.
         return '<figure class="overview-figure">' +
-          '<button class="overview-zoom" type="button" data-title="' + esc(s.tab) + '" aria-haspopup="dialog" aria-label="Enlarge ' + esc(s.tab) + '">' +
+          '<button class="overview-zoom" type="button" aria-haspopup="dialog" aria-label="Enlarge ' + esc(s.tab) + ' and view verification notes">' +
           '<img width="' + (s.width || 760) + '" height="' + (s.height || 720) + '" src="data:image/svg+xml;base64,' +
           s.vector + '" alt="' + esc(s.alt) + '">' +
-          '<span class="overview-hint" aria-hidden="true">Tap to enlarge</span></button>' +
-          '<figcaption><span>' + esc(s.source) + '</span>' +
-          (n === 0 ? '<p class="overview-caution">' + esc(o.caution) + '</p>' : '') + '<ul>' +
-          s.points.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join("") + '</ul></figcaption></figure>';
+          '<span class="overview-hint" aria-hidden="true">' + I.alert + ' Enlarge and view notes</span></button></figure>';
       }).join("") +
       '<p role="alert" id="copy-warning" hidden>Storage unavailable. Reattach the file next time.</p></section>';
   }
 
-  function wireOverview(dialog, openView) {
+  function wireOverview(dialog, openView, overview) {
     var root = document.getElementById("sec-overview");
     if (!root) return;
-    root.querySelectorAll(".overview-zoom").forEach(function (button) {
+    root.querySelectorAll(".overview-zoom").forEach(function (button, index) {
       button.onclick = function () {
+        var panel = overview.panels[index];
         var image = button.querySelector("img").cloneNode(false);
-        dialog.querySelector(".film-stage").replaceChildren(image);
-        openView(button.dataset.title);
+        var stage = dialog.querySelector(".film-stage");
+        stage.replaceChildren(image);
+        // Keep the notes at a readable width, separate from the zoomed drawing.
+        stage.insertAdjacentHTML("afterend", '<div class="overview-caption">' +
+          '<p class="overview-caution">' + esc(overview.caution) + '</p>' +
+          '<p class="overview-source">' + esc(panel.source) + '</p>' +
+          '<ul>' + panel.points.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join("") + '</ul></div>');
+        openView(panel.tab);
       };
     });
   }
@@ -757,7 +761,7 @@
     ctx.drawImage(bitmap, 0, 0);
   }
 
-  function wireStudies(studies, key, id, files) {
+  function wireStudies(studies, key, id, files, overview) {
     var section = document.getElementById("sec-imaging");
     var requests = new AbortController();
     var closed = false;
@@ -776,13 +780,15 @@
 
     function zoom(next) {
       var x = (scroller.scrollLeft + scroller.clientWidth / 2) / scroller.scrollWidth;
-      var y = (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight;
+      // Centre zoom on the image itself, excluding any notes below it.
+      var height = stage.offsetHeight || 1;
+      var y = (scroller.scrollTop + Math.min(scroller.clientHeight, height) / 2) / height;
       level = Math.min(3, Math.max(0, next));
       stage.dataset.zoom = level;
       steps[0].disabled = level === 0;
       steps[1].disabled = level === 3;
       scroller.scrollLeft = x * scroller.scrollWidth - scroller.clientWidth / 2;
-      scroller.scrollTop = y * scroller.scrollHeight - scroller.clientHeight / 2;
+      scroller.scrollTop = Math.min(1, y) * stage.offsetHeight - scroller.clientHeight / 2;
     }
     steps.forEach(function (button) {
       button.onclick = function () { zoom(level + Number(button.dataset.step)); };
@@ -792,6 +798,7 @@
       var canvas = stage.querySelector("canvas");
       if (canvas) canvas.width = 0;
       stage.replaceChildren();
+      scroller.replaceChildren(stage);
     }
     dialog.onclose = clearStage;
     function showFilm(s, bitmap, full) {
@@ -801,7 +808,7 @@
       if (!full) stage.insertAdjacentHTML("beforeend", arrowSvg(s));
       openView(s.label);
     }
-    wireOverview(dialog, openView);
+    wireOverview(dialog, openView, overview);
     function openView(label) {
       dialog.querySelector("strong").textContent = label;
       stage.dataset.zoom = 0;
@@ -928,7 +935,7 @@
           return '<article class="ci ci-' + esc(k) + '">' +
             '<div class="ci-left"><span class="prio prio-' + esc(k) + '">' + esc(it.priority) + "</span></div>" +
             '<div class="ci-mid">' +
-              '<h3 class="ci-finding">' + rich(it.finding) + "</h3>" +
+              '<h3 class="ci-finding"><span>' + rich(it.finding) + "</span></h3>" +
               (it.detail ? '<p class="ci-detail">' + rich(it.detail) + "</p>" : "") +
             "</div>" +
             '<p class="ci-note">' + rich(it.note) + "</p>" +

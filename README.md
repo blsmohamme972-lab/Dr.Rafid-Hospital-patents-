@@ -40,7 +40,7 @@ For maintenance, validate the patient together with the current roster locally b
 
 ### Imaging on the record page
 
-For records with a hosted bundle, the complete illustration opens directly below the identifiers. Tap the drawing to see the full view, then use **+** and **−** to inspect details. The studies at the end open automatically. The second navigation chip jumps straight to them. Use **Retry** on an unavailable image. The diagrams summarize reports. Check the original studies before clinical decisions.
+For records with a hosted bundle, the complete illustration opens directly below the identifiers. Tap the drawing to see the full view, then use **+** and **−** to inspect details. Scroll below the enlarged drawing for the verification note, source dates and explanatory points. The studies at the end open automatically. The second navigation chip jumps straight to them. Use **Retry** on an unavailable image. The diagrams summarize reports. Check the original studies before clinical decisions.
 
 The optional `bundle` in a locked entry contains only an IV and ciphertext. The decrypted supplement includes the illustrations, captions, geometry, and a SHA-256 digest (`asset`) for each encrypted study. After authentication the browser retrieves `data/media/<digest>.bin` from the same origin without credentials. It verifies the digest, authentication tag and dimensions before showing a study. Locking cancels outstanding requests and releases decoded images. No key, decrypted content or local file is uploaded by the viewer.
 
@@ -97,4 +97,6 @@ node tests/render-check.cjs      # needs Playwright + Chromium
 
 The app makes no requests to outside servers: fonts and icons are served from the repository.
 
-**Text size** matches the original PDF report on a phone (about 8 px body text on a 412 px-wide screen). To make all text larger or smaller, change the one value `1.95vw` near the top of `css/styles.css`.
+**Text size** scales with the viewport from 9 to 16 px for body text and tables. Adjust `clamp(9px, 2.3vw, 16px)` near the top of `css/styles.css` to change this scale.
+
+**Highlights** follow the report's existing emphasis and labels across all patient profiles. Yellow marks emphasized text and measurements, Important findings and Equivocal results. Red marks Critical findings and High, Low, Positive or Reactive results. The original labels and values remain visible.
