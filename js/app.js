@@ -209,9 +209,11 @@
     return Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
   }
 
+  // A 32-byte unpadded base64url key has 43 characters and two unused low bits.
+  var keyFormat = /^[\w-]{42}[AEIMQUYcgkosw048]$/;
+  var assetFormat = /^[a-f0-9]{64}$/;
   async function decryptRecord(box, code) {
-    // A 32-byte unpadded base64url key has 43 characters and two unused low bits.
-    if (!/^[\w-]{42}[AEIMQUYcgkosw048]$/.test(code)) throw new Error("Invalid key");
+    if (!keyFormat.test(code)) throw new Error("Invalid key");
     var raw = unpack(code.replace(/-/g, "+").replace(/_/g, "/") + "=");
     var key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
     raw.fill(0);
@@ -260,7 +262,8 @@
       var data = JSON.parse(new TextDecoder().decode(clear));
       checkOverview(data.overview);
       if (!Array.isArray(data.studies) || !data.studies.length || !data.studies.every(function (s) {
-        return s && typeof copy.films[s.ref] === "string";
+        return s && (copy.films ? typeof copy.films[s.ref] === "string" :
+          typeof s.asset === "string" && assetFormat.test(s.asset));
       })) throw new Error("Invalid studies");
       return data;
     } finally { clear.fill(0); }
@@ -320,6 +323,8 @@
   function renderLocked(id) {
     var matches = lockedRecords().filter(function (box) { return box.id === id; });
     if (matches.length !== 1) return renderNotFound(id);
+    var box = matches[0];
+    var hosted = !embeddedCopy && box.bundle ? { supplement: box.bundle, films: null } : null;
     document.title = "Private patient";
     app.innerHTML =
       '<main class="wrap access">' +
@@ -328,6 +333,7 @@
           '<span class="lock-mark">' + I.lock + '</span>' +
           '<h1 id="lock-title">' + (embeddedCopy ? "Private imaging review" : "Private patient") + '</h1><p>Record ' + esc(id) + '</p>' +
           (embeddedCopy ? '<p>Offline copy · Verify against the current chart.</p>' :
+            hosted ? '<p class="auto-imaging">Illustrations and images open automatically with your key.</p>' :
             '<div class="imaging-picker">' +
             '<label class="select-copy">Add imaging from device<input id="imaging-file" type="file" accept=".html,text/html"></label>' +
             '<p id="imaging-status" role="status">Optional. Select the protected HTML copy before entering your key.</p>' +
@@ -342,7 +348,7 @@
           '<p>This page checks the key locally. Leaving the page or switching tabs locks the record.</p>' +
         '</section></main>';
     window.scrollTo(0, 0);
-    var picker = embeddedCopy ? null : copyControls(matches[0]);
+    var picker = embeddedCopy || hosted ? null : copyControls(box);
     var form = document.getElementById("unlock");
     var input = document.getElementById("access-key");
     var message = document.getElementById("unlock-error");
@@ -351,21 +357,24 @@
       message.textContent = "Open this page over HTTPS in a browser with Web Crypto support.";
       button.disabled = input.disabled = true;
     }
+    if (hosted) input.addEventListener("input", function () {
+      if (!button.disabled && keyFormat.test(input.value.trim()) && form.requestSubmit) form.requestSubmit();
+    });
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
       if (button.disabled) return;
       button.disabled = true;
       message.textContent = "";
-      var pending = decryptRecord(matches[0], input.value.trim());
+      var pending = decryptRecord(box, input.value.trim());
       var phase = "unlock";
       input.value = "";
       try {
         var opened = await pending;
         phase = "copy";
-        var copy = embeddedCopy || await picker.load();
+        var copy = embeddedCopy || hosted || await picker.load();
         var record = opened.record;
         if (copy) {
-          var extra = await unlockedCopy(copy, opened.key, matches[0]);
+          var extra = await unlockedCopy(copy, opened.key, box);
           record.studies = extra.studies;
           record.overview = extra.overview;
         }
@@ -381,7 +390,7 @@
         if (picker) picker.save(copy);
       } catch (error) {
         if (!form.isConnected) return relock();
-        message.textContent = phase === "copy" ? "This imaging file could not be verified for this record and revision." :
+        message.textContent = phase === "copy" ? "The imaging could not be verified for this record and revision." :
           "Could not open this record. Check the access key and try again.";
         input.focus();
       } finally {
@@ -416,12 +425,13 @@
     var imageTitle = studies ? Array.from(new Set(studies.map(function (s) { return s.kind; }))).join(" & ") : "CXR & ECG";
     // Chips follow the report: a summary at the top and/or a conclusion at the end.
     var overview = locked && p.overview;
-    var nav = (overview ? [{ id: "sec-overview", label: "Illustration" }] : [])
+    var imageLink = { id: "sec-imaging", label: imageTitle };
+    var nav = (overview ? [{ id: "sec-overview", label: "Illustration" }, imageLink] : [])
       .concat(p.summary ? [{ id: "sec-summary", label: "Summary" }] : [])
       .concat(secs.map(function (s, i) { return { id: "sec-" + i, label: s.title }; }))
       .concat(p.conclusion ? [{ id: "sec-conclusion", label: "Conclusion" }] : [])
       .concat(p.clinical ? [{ id: "sec-clinical", label: "Clinical significance" }] : [])
-      .concat([{ id: "sec-imaging", label: imageTitle }]);
+      .concat(overview ? [] : [imageLink]);
 
     app.innerHTML =
       '<header class="topbar">' +
@@ -434,7 +444,7 @@
       "</header>" +
       '<main class="wrap detail">' +
         (problems.length ? problemsHtml(problems) : "") +
-        heroHtml(p) +
+        heroHtml(p, !!overview) +
         '<nav class="chips" id="chips" aria-label="Sections">' +
           nav.map(function (n) { return '<a class="chip" href="#' + n.id + '" data-target="' + n.id + '">' + esc(n.label) + "</a>"; }).join("") +
         "</nav>" +
@@ -474,9 +484,9 @@
         "<span>" + esc(phoneText(c.phone)) + "</span></a></dd></div>";
     }).join("") + "</dl>";
   }
-  function heroHtml(p) {
-    return '<section class="hero">' +
-      '<div class="hero-photo">' + photoHtml(p) + "</div>" +
+  function heroHtml(p, compact) {
+    return '<section class="hero' + (compact ? ' hero-compact' : '') + '">' +
+      (compact && !p.photo ? '' : '<div class="hero-photo">' + photoHtml(p) + "</div>") +
       '<h1 class="hero-name" dir="rtl" lang="ar">' + esc(p.nameAr) + "</h1>" +
       '<p class="hero-meta">' + esc(p.sex) + '<span class="dot"></span>' + esc(p.age) + " years</p>" +
       '<dl class="idgrid">' +
@@ -711,8 +721,24 @@
         '<div class="film-scroll" tabindex="0"><div class="film-stage"></div></div></dialog></section>';
   }
 
-  async function readFilm(s, key, id, files) {
-    var bytes = unpack(files[s.ref]);
+  // Only the authenticated supplement supplies asset hashes. Never send a key or a record label.
+  async function fetchFilm(asset, signal) {
+    if (typeof asset !== "string" || !assetFormat.test(asset)) throw new Error("Invalid asset");
+    var response = await fetch("data/media/" + asset + ".bin", {
+      mode: "same-origin", credentials: "omit", cache: "no-store", redirect: "error",
+      referrerPolicy: "no-referrer", signal: signal
+    });
+    if (!response.ok || Number(response.headers.get("Content-Length")) > 8000000) throw new Error("Image unavailable");
+    var bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length <= 28 || bytes.length > 8000000) throw new Error("Unexpected size");
+    var hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    var hex = Array.from(hash, function (n) { return n.toString(16).padStart(2, "0"); }).join("");
+    if (hex !== asset) throw new Error("Unexpected image");
+    return bytes;
+  }
+
+  async function readFilm(s, key, id, files, signal) {
+    var bytes = files ? unpack(files[s.ref]) : await fetchFilm(s.asset, signal);
     var plain = new Uint8Array(await crypto.subtle.decrypt({
       name: "AES-GCM", iv: bytes.subarray(0, 12),
       additionalData: new TextEncoder().encode("preop/v1/" + id + "/film/" + s.ref)
@@ -740,6 +766,7 @@
 
   function wireStudies(studies, key, id, files) {
     var section = document.getElementById("sec-imaging");
+    var requests = new AbortController();
     var closed = false;
     var bitmaps = [];
     var dialog = section.querySelector("dialog");
@@ -792,31 +819,44 @@
 
     clearStudies = function () {
       closed = true;
+      requests.abort();
       if (dialog.open) dialog.close();
       clearStage();
       bitmaps.forEach(function (image) { image.close(); });
       section.querySelectorAll("canvas").forEach(function (c) { c.width = 0; });
     };
-    section.querySelectorAll(".film").forEach(async function (tile, i) {
+    section.querySelectorAll(".film").forEach(function (tile, i) {
       var s = studies[i], status = tile.querySelector(".film-status");
       var crop = tile.querySelector(".film-crop"), full = tile.querySelector(".film-full");
-      try {
-        var bitmap = await readFilm(s, key, id, files);
-        if (closed || !section.isConnected) { bitmap.close(); return; }
-        if (bitmap.width !== s.size[s.rotation ? 1 : 0] || bitmap.height !== s.size[s.rotation ? 0 : 1]) {
-          bitmap.close();
-          throw new Error("Unexpected film dimensions");
+      async function load() {
+        if (closed) return;
+        status.textContent = "Opening image…";
+        try {
+          var bitmap = await readFilm(s, key, id, files, requests.signal);
+          if (closed || !section.isConnected) { bitmap.close(); return; }
+          if (bitmap.width !== s.size[s.rotation ? 1 : 0] || bitmap.height !== s.size[s.rotation ? 0 : 1]) {
+            bitmap.close();
+            throw new Error("Unexpected film dimensions");
+          }
+          bitmaps.push(bitmap);
+          paintFilm(crop.querySelector("canvas"), bitmap, s, false);
+          crop.onclick = function () { showFilm(s, bitmap, false); };
+          full.onclick = function () { showFilm(s, bitmap, true); };
+          crop.disabled = full.disabled = false;
+          tile.querySelector("figcaption").hidden = false;
+          status.hidden = true;
+        } catch (error) {
+          if (closed) return;
+          status.textContent = "Image unavailable or failed verification. ";
+          var retry = document.createElement("button");
+          retry.type = "button";
+          retry.className = "film-full";
+          retry.textContent = "Retry";
+          retry.onclick = load;
+          status.appendChild(retry);
         }
-        bitmaps.push(bitmap);
-        paintFilm(crop.querySelector("canvas"), bitmap, s, false);
-        crop.onclick = function () { showFilm(s, bitmap, false); };
-        full.onclick = function () { showFilm(s, bitmap, true); };
-        crop.disabled = full.disabled = false;
-        tile.querySelector("figcaption").hidden = false;
-        status.hidden = true;
-      } catch (error) {
-        if (!closed) status.textContent = "Image unavailable or failed verification. Reopen the record to retry.";
       }
+      load();
     });
   }
 

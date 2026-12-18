@@ -166,6 +166,10 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 .access-box .lock-mark { width: 60px; height: 60px; border-radius: 50%; }
 .access-box h1 { margin: 12px 0 3px; font-size: 22px; }
 .access-box p { font-size: 13px; color: var(--muted); }
+.access-box .auto-imaging {
+  margin: 16px auto 0; padding: 10px 14px; border-radius: 10px;
+  background: #eef8f6; color: #155f57; font-weight: 550; text-wrap: balance;
+}
 #unlock { margin: 22px 0 15px; text-align: left; }
 #unlock label { font-size: 14px; font-weight: 600; }
 #access-key, #unlock button {
@@ -243,6 +247,17 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 .tel .ico { color: #8fd3a8; }
 .tel:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: .3rem; }
 .hero-center { margin-top: .9rem; font-size: .95rem; color: rgba(255, 255, 255, .62); }
+
+/* Keep identifiers visible above the illustration even on a phone. */
+.hero-compact { padding: 10px 12px; border-radius: 14px; }
+.hero-compact .hero-name { margin-top: 0; font-size: clamp(18px, 3.8vw, 24px); }
+.hero-compact .hero-photo { width: 54px; height: 54px; margin: 6px auto 10px; }
+.hero-compact .hero-meta, .hero-compact .idgrid dd { font-size: clamp(12px, 2.6vw, 15px); }
+.hero-compact .idgrid { margin-top: 7px; }
+.hero-compact .idgrid > div { padding: 5px 1px; }
+.hero-compact .idgrid dt { font-size: clamp(9px, 2vw, 11px); }
+.hero-compact .hero-center { margin-top: 5px; font-size: 11px; }
+.hero-compact + .chips .chip { font-size: clamp(12px, 2.5vw, 15px); min-height: 36px; padding: 0 12px; }
 
 /* ---------- Section chips (kept finger-sized) ---------- */
 .chips {

@@ -1,6 +1,7 @@
 // Run with: node --test tests/validate.test.mjs
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { loadData, checkAll } from "../scripts/validate.mjs";
@@ -225,17 +226,48 @@ test("locked records contain only unique random labels, IVs and ciphertext", () 
   const match = /^window\.PREOP_LOCKED = (\[[\s\S]*\]);\s*$/.exec(raw.replace(/^\/\/[^\n]*\n/, ""));
   assert.ok(match);
   const ids = new Set();
+  const ivs = new Set();
+  function checkEnvelope(value) {
+    for (const field of ["iv", "ciphertext"]) {
+      const bytes = Buffer.from(value[field], "base64");
+      assert.equal(bytes.toString("base64"), value[field]);
+      if (field === "iv") {
+        assert.equal(bytes.length, 12);
+        assert.ok(!ivs.has(value.iv), "Repeated IV");
+        ivs.add(value.iv);
+      } else assert.ok(bytes.length > 16);
+    }
+  }
   for (const box of JSON.parse(match[1])) {
-    assert.deepEqual(Object.keys(box).sort(), ["ciphertext", "id", "iv"]);
+    const keys = ["ciphertext", "id", "iv"];
+    if (Object.hasOwn(box, "bundle")) {
+      keys.unshift("bundle");
+      assert.deepEqual(Object.keys(box.bundle).sort(), ["ciphertext", "iv"]);
+      checkEnvelope(box.bundle);
+    }
+    assert.deepEqual(Object.keys(box).sort(), keys);
     assert.match(box.id, /^[A-F0-9]{8}$/);
     assert.ok(!ids.has(box.id));
     ids.add(box.id);
-    for (const field of ["iv", "ciphertext"]) {
-      const bytes = Buffer.from(box[field], "base64");
-      assert.equal(bytes.toString("base64"), box[field]);
-      if (field === "iv") assert.equal(bytes.length, 12);
-      else assert.ok(bytes.length > 16);
-    }
+    checkEnvelope(box);
+  }
+});
+
+test("hosted assets use opaque SHA-256 file names and contain no raw images", () => {
+  const dir = new URL("../data/media/", import.meta.url);
+  const files = readdirSync(dir);
+  assert.ok(files.length > 0);
+  const ivs = new Set();
+  for (const file of files) {
+    assert.match(file, /^[0-9a-f]{64}\.bin$/);
+    const bytes = readFileSync(new URL(file, dir));
+    assert.ok(bytes.length > 28 && bytes.length <= 8000000);
+    assert.equal(createHash("sha256").update(bytes).digest("hex") + ".bin", file);
+    assert.doesNotMatch(bytes.subarray(0, 16).toString("hex"), /^(52494646|89504e47|ffd8ff|47494638|3c737667|25504446)/);
+    assert.notEqual(bytes.subarray(128, 132).toString(), "DICM");
+    const iv = bytes.subarray(0, 12).toString("hex");
+    assert.ok(!ivs.has(iv), "Repeated media IV");
+    ivs.add(iv);
   }
 });
 

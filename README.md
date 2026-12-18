@@ -32,19 +32,25 @@ Results are stored as text (`"7.80"`, `"12.0"`) so they appear exactly as printe
 
 ## Private patient cards
 
-Open the **Private patient** card matching the public record label. Paste the access key into **Access key** and choose **Open record**. Use **Lock record** when done. Switching tabs or leaving the page also locks the view. The public search box can find the label, but has no access to the name or hospital number of a locked record.
+Open the **Private patient** card matching the public record label. Paste the access key into **Access key**. Records with attached imaging open automatically when the key is complete. **Open record** also works. Use **Lock record** when done. Switching tabs or leaving the page also locks the view. Public search can find only the label of a locked record.
 
 Only the encrypted entry goes in `data/locked.js`. Keep the key, original JSON, and source documents outside Git, URLs and CI. This protection applies only to locked entries. The existing records in `data/patients.js` are public. Anyone with the key can open its record, including copies in Git history.
 
 For maintenance, validate the patient together with the current roster locally before encryption. Each entry has a random eight-character uppercase hex ID, a fresh 12-byte IV (base64) and AES-256-GCM ciphertext followed by the 16-byte authentication tag (together in base64). The plaintext is one UTF-8 JSON patient. The additional authenticated data is UTF-8 `preop/v1/<id>`. Use a random 32-byte key encoded as unpadded base64url. CI checks envelope structure only. The browser authenticates the ciphertext and checks the decrypted record against the public roster before showing it.
 
-### Private imaging copies
+### Imaging on the record page
 
-Open the protected HTML copy offline, or choose **Add imaging from device** before entering the key on its private record page. The web app reads only an inert JSON block from the local file. No upload is made. Choose **Remember the encrypted copy on this device** only on a trusted device. **Forget saved copy** removes it from this browser.
+For records with a hosted bundle, the illustration opens below the identifiers. Use the tabs for other views and tap the image to enlarge it. The studies at the end open automatically. The second navigation chip jumps straight to them. Use **Retry** on an unavailable image. The diagrams summarize reports. Check the original studies before clinical decisions.
 
-The copy binds its supplement to the exact encrypted record revision. If the record changes, make a new copy after checking the updated studies. An earlier offline copy remains a snapshot. The diagram is a visual aid. Confirm findings on the source studies.
+The optional `bundle` in a locked entry contains only an IV and ciphertext. The decrypted supplement includes the illustrations, captions, geometry, and a SHA-256 digest (`asset`) for each encrypted study. After authentication the browser retrieves `data/media/<digest>.bin` from the same origin without credentials. It verifies the digest, authentication tag and dimensions before showing a study. Locking cancels outstanding requests and releases decoded images. No key, decrypted content or local file is uploaded by the viewer.
 
-Keep the entire HTML copy outside Git, including encrypted images, annotations and artwork. Use AES-256-GCM with a fresh random 12-byte IV for every message. The supplement's additional data is UTF-8 `preop/v1/<id>/imaging/<record IV in base64>`. Each image uses `preop/v1/<id>/film/<random 32-character hex ref>` and packs the IV, ciphertext and 16-byte tag into one base64 string. All display coordinates are pixels on the upright original. The browser checks dimensions before showing any annotations. Closing the record clears the viewer.
+Before publishing any authorized attachment, permanently mask identifying labels in the display copy, remove personal metadata and check the entire image. Never commit original files, offline HTML, keys or unencrypted patient details. Anyone can copy published ciphertext from Git history and anyone with its key can read it.
+
+Use AES-256-GCM with a fresh random 12-byte IV for every message. The supplement's additional authenticated data is UTF-8 `preop/v1/<id>/imaging/<record IV in base64>`. Each film uses `preop/v1/<id>/film/<random 32-character hex ref>`. Store the IV, ciphertext and 16-byte tag in that order as raw bytes for hosted films or as a single base64 string for offline copies. All coordinates refer to the upright image. Verify all files locally before publishing. CI can check file structure and hashes without the key. A new chart revision needs a freshly verified supplement.
+
+### Offline copies
+
+An existing protected HTML copy still works offline as a snapshot. Only records without a hosted bundle offer **Add imaging from device** on the website. The viewer reads only the JSON block in a selected file. On trusted devices **Remember the encrypted copy on this device** saves its encrypted payload. **Forget saved copy** removes it.
 
 ## Adding a patient
 
