@@ -1,4 +1,4 @@
-// Browser check: every value in data/patients.js must appear on screen, in the right row.
+// Browser check: report sections and results must match the displayed record. The optional summary stays off screen.
 // Needs Playwright with Chromium (not run in GitHub Actions). Usage: node tests/render-check.cjs
 const http = require("node:http");
 const fs = require("node:fs");
@@ -96,15 +96,14 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
         if (s.href !== "tel:" + c.phone) fail(`${width}px ${p.patientNo} contact ${i + 1}: call link "${s.href}", data "${c.phone}"`);
       });
       has(p.patientNo, "patient no."); has(p.barcode, "barcode"); has(p.sex, "sex"); has(p.age + " years", "age");
-      if (p.summary) has(p.summary, "summary");
-      if (!!p.summary !== !!(await page.$("#sec-summary"))) fail(`${p.patientNo}: summary card shown/hidden wrongly`);
+      if (await page.$('#sec-summary, .sum-box, [href="#sec-summary"]')) fail(`${width}px: unexpected Summary section or link`);
       if (p.conclusion) {
         const box = await page.$("#sec-conclusion .concl-box");
         const shown = box ? squash(await box.innerText()) : "(no conclusion card)";
         if (shown !== squash(plain(p.conclusion))) fail(`${p.patientNo}: conclusion shown "${shown}", data "${p.conclusion}"`);
       } else if (await page.$("#sec-conclusion")) fail(`${p.patientNo}: conclusion card shown without a conclusion`);
       const chips = await page.$$eval(".chip", (els) => els.map((e) => e.textContent.trim()));
-      const wantChips = [...(p.summary ? ["Summary"] : []), ...p.sections.map((s) => s.title), ...(p.conclusion ? ["Conclusion"] : []), ...(p.clinical ? ["Clinical significance"] : []), "CXR & ECG"];
+      const wantChips = [...p.sections.map((s) => s.title), ...(p.conclusion ? ["Conclusion"] : []), ...(p.clinical ? ["Clinical significance"] : []), "CXR & ECG"];
       if (chips.join("|") !== wantChips.join("|")) fail(`${p.patientNo}: chips "${chips.join("|")}", expected "${wantChips.join("|")}"`);
 
       const tables = await page.$$("table.lab:not(.lab-qual)");
@@ -282,5 +281,5 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
   await browser.close();
   server.close();
   if (failures) { console.error(`\n✗ ${failures} rendering problem(s).`); process.exit(1); }
-  console.log("✓ Every value renders exactly as in the data (320 / 390 / 800 px); safeguards work.");
+  console.log("✓ Report sections and values match the data (320 / 390 / 800 px); safeguards work.");
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -61,7 +61,7 @@
     conclusion: svg('<path d="M6 4.5h12a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9.5l1.6 1.6 2.9-3M14.5 9.5h1.5M8.5 15h7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'),
     ai: svg('<path d="M11 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM18.5 14.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3z" fill="currentColor"/>'),
     image: svg('<rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v9M9 9.5c1.2.6 1.8.6 3 0 1.2.6 1.8.6 3 0M8.5 12.5c1.4.7 2.2.7 3.5 0 1.3.7 2.1.7 3.5 0M9 15.3c1.2.6 1.8.6 3 0 1.2.6 1.8.6 3 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'),
-    summary: svg('<path d="M7 4h7l4 4v11.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 12h5M9.5 15.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
+    report: svg('<path d="M7 4h7l4 4v11.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 12h5M9.5 15.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'),
     clinical: svg('<path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.5v6M9 11.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
     up: svg('<path d="M12 6l6 9H6z" fill="currentColor"/>', "ico-sm"),
     down: svg('<path d="M12 18l6-9H6z" fill="currentColor"/>', "ico-sm"),
@@ -74,7 +74,7 @@
   function sectionIcon(s) {
     if (s.icon && I[s.icon]) return I[s.icon];
     if (s.type === "labs" && /cbc|blood/i.test(s.title)) return I.drop;
-    return I[SECTION_ICON[s.type]] || I.summary;
+    return I[SECTION_ICON[s.type]] || I.report;
   }
 
   /* ---------------- avatar / photo ---------------- */
@@ -420,16 +420,14 @@
   }
 
   function renderRecord(p, locked) {
-    document.title = locked ? "Private patient" : "Pre-operative Summary · " + p.patientNo;
+    document.title = locked ? "Private patient" : "Pre-operative Record · " + p.patientNo;
     var problems = problemsFor(p);
     var secs = Array.isArray(p.sections) ? p.sections : [];
     var studies = locked && p.studies;
     var imageTitle = studies ? Array.from(new Set(studies.map(function (s) { return s.kind; }))).join(" & ") : "CXR & ECG";
-    // Chips follow the report: a summary at the top and/or a conclusion at the end.
     var overview = locked && p.overview;
     var imageLink = { id: "sec-imaging", label: imageTitle };
     var nav = (overview ? [{ id: "sec-overview", label: "Illustration" }, imageLink] : [])
-      .concat(p.summary ? [{ id: "sec-summary", label: "Summary" }] : [])
       .concat(secs.map(function (s, i) { return { id: "sec-" + i, label: s.title }; }))
       .concat(p.conclusion ? [{ id: "sec-conclusion", label: "Conclusion" }] : [])
       .concat(p.clinical ? [{ id: "sec-clinical", label: "Clinical significance" }] : [])
@@ -440,7 +438,7 @@
         '<div class="wrap topbar-in">' +
           '<button class="icon-btn" id="back" type="button" aria-label="Back to patients">' + I.back + "</button>" +
           (locked ? '<button id="lock-record" type="button">' + I.lock + ' Lock record</button>' :
-            '<div class="topbar-title">Pre-operative Summary</div>') +
+            '<div class="topbar-title">Pre-operative Record</div>') +
           '<button class="icon-btn" id="print" type="button" aria-label="Print or save as PDF">' + I.print + "</button>" +
         "</div>" +
       "</header>" +
@@ -451,12 +449,11 @@
           nav.map(function (n) { return '<a class="chip" href="#' + n.id + '" data-target="' + n.id + '">' + esc(n.label) + "</a>"; }).join("") +
         "</nav>" +
         (overview ? overviewHtml(overview) : "") +
-        (p.summary ? summaryHtml(p) : "") +
         secs.map(sectionHtml).join("") +
         (p.conclusion ? conclusionHtml(p.conclusion) : "") +
         (p.clinical ? clinicalHtml(p.clinical) : "") +
         (studies ? studiesHtml(studies, imageTitle) : imagingHtml(p)) +
-        '<p class="source">Source: ' + esc(p.source || "Pre-operative Summary") + " · " + esc(DATA.center) + "</p>" +
+        '<p class="source">Source: ' + esc(p.source || "Pre-operative Record") + " · " + esc(DATA.center) + "</p>" +
       "</main>" +
       footerHtml(problems.length === 0 ? p : null);
 
@@ -498,30 +495,6 @@
       "</dl>" +
       contactsHtml(p) +
       '<p class="hero-center">' + esc(DATA.center) + "</p>" +
-      "</section>";
-  }
-
-  function countsByPriority(c) {
-    var order = ["Critical", "Important", "Noteworthy", "Minor"], n = {};
-    (c && Array.isArray(c.items) ? c.items : []).forEach(function (it) { n[it.priority] = (n[it.priority] || 0) + 1; });
-    return order.filter(function (k) { return n[k]; }).map(function (k) { return { k: k, n: n[k] }; });
-  }
-
-  function summaryHtml(p) {
-    var c = p.clinical;
-    var tags = "";
-    if (c) {
-      tags = '<div class="sum-tags">' +
-        '<a href="#sec-clinical" class="tag ' + (c.critical ? "tag-critical" : "tag-safe") + '">' + (c.critical ? I.alert : I.shieldOk) + esc(c.criticalText) + "</a>" +
-        countsByPriority(c).map(function (x) {
-          return '<a href="#sec-clinical" class="tag tag-' + x.k.toLowerCase() + '"><b>' + x.n + "</b> " + esc(x.k) + "</a>";
-        }).join("") +
-        "</div>";
-    }
-    return '<section class="card" id="sec-summary">' +
-      cardHead(I.summary, "Summary", "", "") +
-      '<div class="sum-box">' + rich(p.summary) + "</div>" +
-      tags +
       "</section>";
   }
 
@@ -954,13 +927,6 @@
       a.addEventListener("click", function (e) {
         e.preventDefault(); // keep the #/patient/... route in the address bar
         var el = document.getElementById(a.getAttribute("data-target"));
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('.sum-tags a[href^="#sec-"]'), function (a) {
-      a.addEventListener("click", function (e) {
-        e.preventDefault();
-        var el = document.getElementById(a.getAttribute("href").slice(1));
         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     });

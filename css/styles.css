@@ -304,23 +304,6 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 .dates { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; }
 .date-l { font-weight: 600; }
 
-/* summary */
-.sum-box {
-  background: #fff8e8; border-left: 3px solid #d7952c; border-radius: 3px .8rem .8rem 3px;
-  padding: .8rem 1rem; font-size: 1rem; line-height: 1.55; color: var(--text-2);
-}
-.sum-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
-.tag {
-  display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .8rem; border-radius: 999px;
-  font-size: .95rem; font-weight: 600; line-height: 1.25;
-}
-.tag .ico { width: 1.2rem; height: 1.2rem; }
-.tag b { font-weight: 800; font-variant-numeric: tabular-nums; }
-.tag-safe { background: var(--green-bg); color: var(--green); }
-.tag-critical { background: var(--red-strong); color: #fff; }
-.tag-noteworthy { background: var(--amber-bg); color: #8f5a06; }
-.tag-minor { background: var(--slate-bg); color: #4f5d72; }
-
 /* lab tables — same columns as the report: Test | Result | Reference | Status */
 .tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: .8rem; }
 .lab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -388,7 +371,7 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
   background: var(--navy-600); box-shadow: 0 0 0 .2rem var(--navy-100);
 }
 /* Highlight only emphasis supplied by the report and existing priority labels. */
-.sum-box strong, .findings strong, .conclusion strong, .concl-box strong,
+.findings strong, .conclusion strong, .concl-box strong,
 .ci-note strong, .ci-important .ci-finding span, .ci-critical .ci-finding span {
   background: var(--highlight); color: var(--highlight-ink); font-weight: 700;
   border-radius: .18em; padding: .04em .14em;
@@ -532,7 +515,7 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
   font-size: .9rem; font-weight: 700;
 }
 .prio-critical { background: #8e1b12; }
-.prio-important, .tag-important { background: var(--highlight); color: var(--highlight-ink); }
+.prio-important { background: var(--highlight); color: var(--highlight-ink); }
 .prio-noteworthy { background: var(--amber-bg); color: #805205; }
 .prio-minor { background: #6b7a90; }
 .ci-finding { font-size: 1rem; line-height: 1.5; font-weight: 700; color: var(--text); }
@@ -584,7 +567,7 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
   body { background: #fff; }
   .topbar, .chips, .foot-ok { display: none !important; }
   .wrap { max-width: none; padding: 0; }
-  .hero, .metric-em, .prio, .pill, .date, .sum-box, .concl-box, .older, .ai-read, .ai-tag, .tag, .crit, .lab tr > *, .ci-headrow, .ci-detail {
+  .hero, .metric-em, .prio, .pill, .date, .concl-box, .older, .ai-read, .ai-tag, .crit, .lab tr > *, .ci-headrow, .ci-detail {
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .hero { box-shadow: none; }

@@ -2,7 +2,7 @@
 
 A mobile web app for preparing patients before surgery at Ibn Al-Bitar Specialized Center for Cardiac Surgery.
 It opens from a link in any phone browser. The first screen shows every patient's photo with their name (in Arabic) underneath, or an avatar when there is no photo.
-Tap a patient to see their pre-operative summary and result tables.
+Tap a patient to see their reports and result tables.
 
 The app is in English; only patient names are in Arabic.
 
@@ -12,7 +12,7 @@ Mistakes are not acceptable here, so the app checks itself in three places:
 
 1. **Before publishing:** GitHub Actions runs `scripts/validate.mjs` on every change. If anything fails, the site is **not** updated and the previous version stays online.
 2. **In the app:** every patient page runs the same checks again. A record that fails shows a red *"Data check failed — do not rely on this record"* warning, and its card on the patient list is marked.
-3. **On screen:** `tests/render-check.cjs` confirms that every value in the data appears on screen in the correct row, at phone and desktop widths.
+3. **On screen:** `tests/render-check.cjs` checks report sections, navigation and individual results at phone and desktop widths.
 
 What is checked:
 - Each lab's High / Low / Normal label must agree with its result and reference range (limits are inclusive). A mistyped number is caught as soon as it changes the label.
@@ -57,7 +57,7 @@ An existing protected HTML copy still works offline as a snapshot. Only records 
 1. Optional: put the photo in `photos/`, named after the patient number, e.g. `photos/333859.jpg` (square, under 300 KB).
    Optional phone numbers: `contacts: [{ label: "Patient", phone: "07701234567" }]`. Each phone is 11 digits starting 07, with no spaces (the check refuses a missing or extra digit). It is shown under the patient's details as *0770 123 4567*, and tapping it calls the number. The repository is public, so anything added here can be seen on GitHub.
 2. Copy an existing patient block in `data/patients.js` and replace every value with the new report's values, word for word.
-   Section types: `echo`, `report` (written report, e.g. catheterization), `labs`, `qual` (yes/no results), `notes`. A report can have a `summary` at the top, a `conclusion` at the end, or both, and an optional `clinical` table.
+   Section types: `echo`, `report` (written report, e.g. catheterization), `labs`, `qual` (yes/no results), `notes`. A report can include a `conclusion` and a `clinical` table. The optional `summary` field is retained in the source data and omitted from the profile, navigation and printout.
    Every patient gets a **clinical-significance table** at the end. If the report has none, compile one from the reports (findings and dates as written, nothing added) and set `compiled: true`: the table then says *"Compiled from the reports above; not part of the original reports."*
    **CXR & ECG** are the final section for public entries. Put the image in `imaging/`, turned upright (e.g. `imaging/333859-cxr-2026-12-03.jpg`, `imaging/333859-ecg-2026-12-05.jpg`), and add `{ kind, date, image, comment }`. Write a short comment only when the image can be read with confidence; otherwise `comment: null`, which shows *"No comment added. Read the original."* A comment can be text or a list of points; it is always shown under a violet *"ECG by AI eyes"* (or *"CXR by AI eyes"*) label with *"Not confirmed by a human ECG expert"* (or *radiologist*). An optional `note` is shown under the date (e.g. where the date came from). If no reliable date is known, use `date: null` (shown as *"Date not stated"*); a note saying why is then required. Only the most recent CXR and ECG are kept. Once a patient has an image, the slots stack at full width so a landscape ECG stays readable.
    Use `null` for a unit or reference range the report does not give, and `dates: [{ label: "Sample", date: … }, { label: "Reported", date: … }]` when a section has more than one date.
