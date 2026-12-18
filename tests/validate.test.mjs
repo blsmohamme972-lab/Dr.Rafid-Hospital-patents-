@@ -238,3 +238,24 @@ test("locked records contain only unique random labels, IVs and ciphertext", () 
     }
   }
 });
+
+test("private film coordinates are bounded and excluded from public data", () => {
+  const data = fresh(), patient = firstPatient(data);
+  const view = {
+    kind: "CT", ref: "d".repeat(32), label: "Test view", note: "Test annotation",
+    rotation: 0, size: [240, 320], crop: [30, 40, 180, 120], arrow: [45, 70, 170, 80]
+  };
+  patient.studies = [view];
+  assert.deepEqual(V.validatePatient(patient, TODAY), []);
+  assert.match(checkAll(data, TODAY).join(" "), /encrypted record/);
+  for (const edit of [
+    {ref: "../other"}, {size: [120, 130]}, {crop: [0, -1, 20, 20]},
+    {rotation: 180}, {crop: [50, 60, 0, 15]}, {arrow: [40, 65, 210, 55]},
+    {arrow: [90, 90, 90, 90]}, {arrow: [55, 55, 75, "60"]}, {note: ""}
+  ]) {
+    patient.studies = [{ ...view, ...edit }];
+    assert.ok(V.validatePatient(patient, TODAY).length > 0);
+  }
+  patient.studies = [view, view];
+  assert.match(V.validatePatient(patient, TODAY).join(" "), /duplicate study/);
+});

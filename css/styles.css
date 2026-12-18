@@ -382,6 +382,55 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
 }
 .older .ico { width: 1.25rem; height: 1.25rem; flex: none; margin-top: .05rem; }
 
+/* Secure studies share a single coordinate system for film, crop and annotation. */
+.film-section .card-tt h2 { font-size: max(15px, 1.3rem); }
+.film-section .ai-warn { font-size: max(11px, .86rem); }
+.film-section button { cursor: pointer; border: 0; }
+.film-section button:focus-visible { outline: 3px solid #2984ce; outline-offset: -3px; }
+.film-toggle, .film-full {
+  background: var(--navy-50); color: var(--navy-800); border-radius: 8px;
+  padding: 0 10px; min-height: 38px; font-size: max(12px, .9rem); font-weight: 650;
+}
+.film-toggle { flex: none; }
+.film-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.film {
+  margin: 0; border: 1px solid var(--line); border-radius: 11px; overflow: hidden; background: var(--navy-50);
+}
+.film[data-kind="ECG"] { grid-column: 1 / -1; }
+.film header { padding: 1px 2px 1px 11px; display: flex; align-items: center; justify-content: space-between; }
+.film h3 { font-size: max(13px, 1rem); color: var(--navy-900); font-weight: 700; }
+.film-full { color: var(--navy-600); text-decoration: underline; text-underline-offset: 3px; }
+.film-crop, .film-stage { position: relative; display: block; background: #0b1220; width: 100%; padding: 0; }
+.film-crop:enabled { cursor: zoom-in; }
+.film-crop:disabled, .arrows-off .film-arrow { display: none; }
+.film-section canvas { display: block; width: 100%; height: auto; }
+.film-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.film figcaption, .film-status { padding: 9px 11px; color: var(--text-2); font-size: max(13px, .98rem); }
+.film-status { color: var(--muted); }
+.film-source { margin-top: .8rem; color: var(--muted); font-size: max(11px, .88rem); }
+.film-dialog {
+  width: min(1100px, 100%); max-width: 100%; max-height: 100%; padding: 0; border: 0;
+  color: white; background: #0b1220; border-radius: 10px; overscroll-behavior: contain;
+}
+.film-dialog::backdrop { background: rgb(5 13 27 / 90%); }
+.film-bar { display: flex; align-items: center; gap: 5px; padding: 5px 8px 5px 14px; font-size: 14px; }
+.film-bar strong { flex: 1; }
+.film-bar button { width: 44px; height: 44px; color: white; background: #233657; font-size: 24px; border-radius: 8px; }
+.film-bar button:disabled { opacity: .45; cursor: auto; }
+.film-scroll { max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px); overflow: auto; overscroll-behavior: contain; }
+.film-stage[data-zoom="1"] { width: 150%; }
+.film-stage[data-zoom="2"] { width: 250%; }
+.film-stage[data-zoom="3"] { width: 400%; }
+@media (min-width: 620px), print {
+  .film-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media print {
+  .film-section .film-full, .film-toggle, .film-dialog { display: none !important; }
+  .film-section .film header { padding: 6px; }
+  .film-section { break-inside: avoid; }
+  .film-arrow { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
 /* CXR & ECG (always last) */
 .img-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
 .img-grid.img-stack { grid-template-columns: minmax(0, 1fr); }
@@ -507,4 +556,50 @@ sup { font-size: .68em; line-height: 0; vertical-align: .5em; }
   .img-tile { break-inside: avoid; }
   .img-film { max-height: 120mm; }
   .ci { break-inside: avoid; }
+}
+.imaging-picker {
+  margin-top: 18px; padding: 12px; text-align: left; border-radius: 10px; background: var(--navy-50);
+  font-size: 13px; line-height: 1.5;
+}
+.imaging-picker p { margin: 6px 0; color: var(--text-2); font-size: 13px; }
+.select-copy { display: block; position: relative; color: var(--navy-800); font-weight: 650; text-decoration: underline; padding: 5px 0; }
+.select-copy input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.select-copy:focus-within { outline: 2px solid var(--navy-600); }
+#forget-file { background: transparent; color: var(--navy-600); border: 0; padding: 4px 0; text-decoration: underline; cursor: pointer; }
+.overview { padding: clamp(10px, 2.6vw, 22px); }
+.overview-kicker {
+  display: flex; align-items: center; gap: 6px; color: #146960; font-size: clamp(11px, 2.5vw, 13px);
+  font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+.overview-kicker .ico { width: 17px; height: 17px; }
+.overview h2 { margin: 6px 0; font-size: clamp(18px, 4.4vw, 26px); line-height: 1.15; color: var(--navy-900); }
+.overview-note { color: #465b75; font-size: clamp(12px, 2.5vw, 14px); line-height: 1.45; }
+.overview-tabs { display: flex; gap: 3px; padding: 3px; margin: 13px 0 9px; border-radius: 10px; background: #eaf0f6; }
+.overview-tabs button {
+  flex: 1; padding: 7px 2px; min-height: 39px; border: 0; color: var(--navy-800); background: transparent;
+  cursor: pointer; font-size: clamp(11px, 3vw, 14px); font-weight: 650; border-radius: 8px;
+}
+.overview-tabs button[aria-pressed="true"] { background: var(--navy-900); color: white; }
+.overview-figure { margin: 0; }
+.overview-zoom {
+  display: block; border: 0; border-radius: 10px; overflow: hidden; padding: 0; width: 100%;
+  cursor: zoom-in; background: #091b2c; color: white;
+}
+.overview-zoom img, .film-stage img { display: block; width: 100%; height: auto; }
+.overview-figure figcaption { margin-top: 8px; font-size: clamp(13px, 2.8vw, 15px); line-height: 1.45; }
+.overview-figure figcaption span { font-size: clamp(11px, 2.25vw, 13px); font-weight: 600; color: var(--muted); }
+.overview-figure ul { padding-left: 1.25em; margin: 6px 0; }
+.overview-figure li + li { margin-top: 5px; }
+.overview-figure li::marker { color: #197167; }
+.overview-caution, #copy-warning {
+  margin-top: 11px; padding: 11px 12px; border-left: 3px solid #b46513; color: #713b0e;
+  font-size: clamp(12px, 2.6vw, 14px); line-height: 1.4; border-radius: 3px 9px 9px 3px; background: #fff4dc;
+}
+@media print {
+  .overview-tabs { display: none; }
+  .overview .overview-figure[hidden] { display: block !important; }
+  .overview.card { break-inside: auto; }
+  .overview-figure { break-inside: avoid; margin: 10px 0; }
+  .overview-zoom { max-width: 137mm; margin: auto; }
+  .overview-figure figcaption, .overview-note, .overview-caution { font-size: 10pt; }
 }

@@ -219,7 +219,102 @@
       name: "AES-GCM", iv: unpack(box.iv),
       additionalData: new TextEncoder().encode("preop/v1/" + box.id)
     }, key, unpack(box.ciphertext));
-    return JSON.parse(new TextDecoder().decode(clear));
+    try {
+      return { record: JSON.parse(new TextDecoder().decode(clear)), key: key };
+    } finally {
+      new Uint8Array(clear).fill(0);
+    }
+  }
+
+  // Locally selected copies are read as text. Only the inert JSON envelope is parsed.
+  // No patient image, file contents or access key are submitted to a server.
+  var embeddedCopy = null;
+  function getCopy(text, box) {
+    if (typeof text !== "string" || text.length > 8000000) throw new Error("Invalid copy");
+    var marker = '<script type="application/json" id="private-imaging">';
+    var start = text.indexOf(marker), end = text.indexOf("</script>", start);
+    if (start < 0 || end <= start) throw new Error("Missing imaging data");
+    var copy = JSON.parse(text.slice(start + marker.length, end));
+    if (copy.version !== 1 || !copy.record || !copy.films || !copy.supplement ||
+        copy.record.id !== box.id || copy.record.iv !== box.iv || copy.record.ciphertext !== box.ciphertext) {
+      throw new Error("Different record or revision");
+    }
+    return copy;
+  }
+  function checkOverview(o) {
+    if (!o || ![o.title, o.subtitle, o.notice, o.caution].every(function (v) { return typeof v === "string" && v; }) ||
+        !Array.isArray(o.panels) || !o.panels.length || o.panels.length > 6 ||
+        !o.panels.every(function (s) {
+          return s && [s.tab, s.alt, s.source, s.vector].every(function (v) { return typeof v === "string" && v; }) &&
+            /^[a-zA-Z0-9+/]+={0,2}$/.test(s.vector) && Array.isArray(s.points) &&
+            s.points.every(function (v) { return typeof v === "string"; });
+        })) throw new Error("Invalid overview");
+  }
+  async function unlockedCopy(copy, key, box) {
+    var extra = copy.supplement;
+    var clear = new Uint8Array(await crypto.subtle.decrypt({
+      name: "AES-GCM", iv: unpack(extra.iv),
+      additionalData: new TextEncoder().encode("preop/v1/" + box.id + "/imaging/" + box.iv)
+    }, key, unpack(extra.ciphertext)));
+    try {
+      var data = JSON.parse(new TextDecoder().decode(clear));
+      checkOverview(data.overview);
+      if (!Array.isArray(data.studies) || !data.studies.length || !data.studies.every(function (s) {
+        return s && typeof copy.films[s.ref] === "string";
+      })) throw new Error("Invalid studies");
+      return data;
+    } finally { clear.fill(0); }
+  }
+
+  function copyControls(box) {
+    var file = document.getElementById("imaging-file");
+    var notice = document.getElementById("imaging-status");
+    var forget = document.getElementById("forget-file");
+    var remember = document.getElementById("remember-file");
+    var storeKey = "preop.imaging.1." + box.id;
+    var stored = null;
+    try {
+      var old = localStorage.getItem(storeKey);
+      if (old) {
+        stored = getCopy(old, box);
+        notice.textContent = "Using the encrypted imaging copy saved on this device.";
+        forget.hidden = false;
+      }
+    } catch (error) {
+      if (old) {
+        notice.textContent = "The saved copy does not match this revision. Choose an updated file.";
+        forget.hidden = false;
+      }
+    }
+    forget.onclick = function () {
+      try { localStorage.removeItem(storeKey); } catch (e) { return; }
+      stored = null;
+      forget.hidden = true;
+      notice.textContent = "Saved copy removed.";
+    };
+    file.onchange = function () {
+      remember.parentNode.hidden = !file.files.length;
+      notice.textContent = file.files.length ? "File selected. It will be verified when you unlock." :
+        (stored ? "Using the encrypted copy on this device." : "Optional. Select the protected HTML copy before entering your key.");
+    };
+    return {
+      load: async function () {
+        var f = file.files[0];
+        if (!f) return stored;
+        if (f.size > 8000000) throw new Error("File too large");
+        return getCopy(await f.text(), box);
+      },
+      save: function (copy) {
+        if (!copy || !file.files.length || !remember.checked) return;
+        // Persist the authenticated encrypted envelope only, never the HTML or access key.
+        var payload = { version: 1, record: box, supplement: copy.supplement, films: copy.films };
+        try {
+          localStorage.setItem(storeKey, '<script type="application/json" id="private-imaging">' + JSON.stringify(payload) + '</script>');
+        } catch (e) {
+          document.getElementById("copy-warning").hidden = false;
+        }
+      }
+    };
   }
 
   function renderLocked(id) {
@@ -227,10 +322,17 @@
     if (matches.length !== 1) return renderNotFound(id);
     document.title = "Private patient";
     app.innerHTML =
-      '<main class="wrap access"><a class="access-back" href="#/">' + I.back + ' Patients</a>' +
+      '<main class="wrap access">' +
+        (embeddedCopy ? '' : '<a class="access-back" href="#/">' + I.back + ' Patients</a>') +
         '<section class="access-box" aria-labelledby="lock-title">' +
           '<span class="lock-mark">' + I.lock + '</span>' +
-          '<h1 id="lock-title">Private patient</h1><p>Record ' + esc(id) + '</p>' +
+          '<h1 id="lock-title">' + (embeddedCopy ? "Private imaging review" : "Private patient") + '</h1><p>Record ' + esc(id) + '</p>' +
+          (embeddedCopy ? '<p>Offline copy · Verify against the current chart.</p>' :
+            '<div class="imaging-picker">' +
+            '<label class="select-copy">Add imaging from device<input id="imaging-file" type="file" accept=".html,text/html"></label>' +
+            '<p id="imaging-status" role="status">Optional. Select the protected HTML copy before entering your key.</p>' +
+            '<label hidden><input type="checkbox" id="remember-file"> Remember the encrypted copy on this device</label>' +
+            '<button type="button" id="forget-file" hidden>Forget saved copy</button></div>') +
           '<form id="unlock" autocomplete="off">' +
             '<label for="access-key">Access key</label>' +
             '<input id="access-key" type="password" required dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="unlock-error">' +
@@ -240,6 +342,7 @@
           '<p>This page checks the key locally. Leaving the page or switching tabs locks the record.</p>' +
         '</section></main>';
     window.scrollTo(0, 0);
+    var picker = embeddedCopy ? null : copyControls(matches[0]);
     var form = document.getElementById("unlock");
     var input = document.getElementById("access-key");
     var message = document.getElementById("unlock-error");
@@ -254,10 +357,19 @@
       button.disabled = true;
       message.textContent = "";
       var pending = decryptRecord(matches[0], input.value.trim());
+      var phase = "unlock";
       input.value = "";
       try {
-        var record = await pending;
-        if (!form.isConnected || document.hidden || location.hash !== "#/private/" + id) return;
+        var opened = await pending;
+        phase = "copy";
+        var copy = embeddedCopy || await picker.load();
+        var record = opened.record;
+        if (copy) {
+          var extra = await unlockedCopy(copy, opened.key, matches[0]);
+          record.studies = extra.studies;
+          record.overview = extra.overview;
+        }
+        if (!form.isConnected || document.hidden || (!embeddedCopy && location.hash !== "#/private/" + id)) return;
         var checks = V.validateAll({center: DATA.center, patients: patients().concat([record])}, CHECK_OPTS);
         if (checks.byPatient[record.patientNo].length) {
           message.textContent = "Data check failed. Verify the original report before using this record.";
@@ -265,8 +377,12 @@
         }
         renderRecord(record, true);
         document.getElementById("lock-record").addEventListener("click", relock);
+        if (copy) wireStudies(record.studies, opened.key, id, copy.films);
+        if (picker) picker.save(copy);
       } catch (error) {
-        message.textContent = "Could not open this record. Check the access key and try again.";
+        if (!form.isConnected) return relock();
+        message.textContent = phase === "copy" ? "This imaging file could not be verified for this record and revision." :
+          "Could not open this record. Check the access key and try again.";
         input.focus();
       } finally {
         button.disabled = false;
@@ -275,7 +391,11 @@
   }
 
   function relock() {
-    if (document.getElementById("lock-record") || document.getElementById("access-key")) route();
+    if (document.getElementById("lock-record")) route();
+    else {
+      var field = document.getElementById("access-key");
+      if (field) field.value = "";
+    }
   }
   window.addEventListener("pagehide", relock);
   document.addEventListener("visibilitychange", function () { if (document.hidden) relock(); });
@@ -292,12 +412,16 @@
     document.title = locked ? "Private patient" : "Pre-operative Summary · " + p.patientNo;
     var problems = problemsFor(p);
     var secs = Array.isArray(p.sections) ? p.sections : [];
+    var studies = locked && p.studies;
+    var imageTitle = studies ? Array.from(new Set(studies.map(function (s) { return s.kind; }))).join(" & ") : "CXR & ECG";
     // Chips follow the report: a summary at the top and/or a conclusion at the end.
-    var nav = (p.summary ? [{ id: "sec-summary", label: "Summary" }] : [])
+    var overview = locked && p.overview;
+    var nav = (overview ? [{ id: "sec-overview", label: "Illustration" }] : [])
+      .concat(p.summary ? [{ id: "sec-summary", label: "Summary" }] : [])
       .concat(secs.map(function (s, i) { return { id: "sec-" + i, label: s.title }; }))
       .concat(p.conclusion ? [{ id: "sec-conclusion", label: "Conclusion" }] : [])
       .concat(p.clinical ? [{ id: "sec-clinical", label: "Clinical significance" }] : [])
-      .concat([{ id: "sec-imaging", label: "CXR & ECG" }]);
+      .concat([{ id: "sec-imaging", label: imageTitle }]);
 
     app.innerHTML =
       '<header class="topbar">' +
@@ -314,18 +438,20 @@
         '<nav class="chips" id="chips" aria-label="Sections">' +
           nav.map(function (n) { return '<a class="chip" href="#' + n.id + '" data-target="' + n.id + '">' + esc(n.label) + "</a>"; }).join("") +
         "</nav>" +
+        (overview ? overviewHtml(overview) : "") +
         (p.summary ? summaryHtml(p) : "") +
         secs.map(sectionHtml).join("") +
         (p.conclusion ? conclusionHtml(p.conclusion) : "") +
         (p.clinical ? clinicalHtml(p.clinical) : "") +
-        imagingHtml(p) +
+        (studies ? studiesHtml(studies, imageTitle) : imagingHtml(p)) +
         '<p class="source">Source: ' + esc(p.source || "Pre-operative Summary") + " · " + esc(DATA.center) + "</p>" +
       "</main>" +
       footerHtml(problems.length === 0 ? p : null);
 
     wirePhotos(app);
     wireImaging(app);
-    document.getElementById("back").addEventListener("click", goBack);
+    if (embeddedCopy) document.getElementById("back").hidden = true;
+    else document.getElementById("back").addEventListener("click", goBack);
     document.getElementById("print").addEventListener("click", function () { window.print(); });
     wireChips(nav.length ? nav[0].id : "");
     window.scrollTo(0, 0);
@@ -508,6 +634,192 @@
       "</section>";
   }
 
+  function overviewHtml(o) {
+    return '<section class="card overview" id="sec-overview">' +
+      '<div class="overview-kicker">' + I.heart + esc(o.subtitle) + '</div><h2>' + esc(o.title) + '</h2>' +
+      '<p class="overview-note">' + esc(o.notice) + '</p>' +
+      '<div class="overview-tabs" role="group" aria-label="Illustration views">' +
+      o.panels.map(function (s, n) {
+        return '<button type="button" aria-pressed="' + (n === 0) + '" aria-controls="view-' + n + '">' + esc(s.tab) + '</button>';
+      }).join("") + '</div>' +
+      o.panels.map(function (s, n) {
+        // A passive image context is used for vector artwork. Never insert SVG source as markup.
+        return '<figure class="overview-figure" id="view-' + n + '"' + (n ? " hidden" : "") + '>' +
+          '<button class="overview-zoom" type="button" aria-label="Enlarge ' + esc(s.tab) + '">' +
+          '<img width="760" height="720" src="data:image/svg+xml;base64,' + s.vector + '" alt="' + esc(s.alt) + '"></button>' +
+          '<figcaption><span>' + esc(s.source) + '</span><ul>' +
+          s.points.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join("") + '</ul></figcaption></figure>';
+      }).join("") +
+      '<p class="overview-caution">' + esc(o.caution) + '</p>' +
+      '<p role="alert" id="copy-warning" hidden>Storage unavailable. Reattach the file next time.</p></section>';
+  }
+
+  function wireOverview(dialog, openView) {
+    var root = document.getElementById("sec-overview");
+    if (!root) return;
+    var tabs = root.querySelectorAll(".overview-tabs button");
+    var figures = root.querySelectorAll("figure");
+    tabs.forEach(function (tab, idx) {
+      tab.onclick = function () {
+        tabs.forEach(function (other, j) {
+          other.setAttribute("aria-pressed", String(idx === j));
+          figures[j].hidden = idx !== j;
+        });
+      };
+      figures[idx].querySelector("button").onclick = function () {
+        var image = figures[idx].querySelector("img").cloneNode(false);
+        dialog.querySelector(".film-stage").replaceChildren(image);
+        openView(tab.textContent);
+      };
+    });
+  }
+
+  /* Encrypted film viewer. Only the authenticated patient has references and annotations. */
+  var clearStudies = null;
+  function arrowSvg(s) {
+    if (!s.arrow) return "";
+    var a = s.arrow, dx = a[2] - a[0], dy = a[3] - a[1];
+    var angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    var length = Math.hypot(dx, dy);
+    var unit = Math.min(s.crop[2] / 200, length / 15);
+    return '<svg aria-hidden="true" class="film-arrow" viewBox="' + s.crop.join(" ") + '">' +
+      '<path transform="translate(' + a[2] + ' ' + a[3] + ') rotate(' + angle + ') scale(' + unit + ')" ' +
+        'd="M0 0 L-12 -6 L-10 -1.9 H-' + length / unit + ' v3.8 H-10 L-12 6 Z" ' +
+        'fill="#ffcf39" stroke="#171b27" stroke-width="1.1" stroke-linejoin="round"/></svg>';
+  }
+
+  function studiesHtml(studies, title) {
+    var controls = studies.some(function (s) { return s.arrow; })
+      ? '<button type="button" class="film-toggle" aria-pressed="true">Hide arrows</button>' : "";
+    return '<section class="card film-section" id="sec-imaging">' +
+      cardHead(I.image, title, '<span class="ai-warn">AI annotations · Verify on original studies</span>', controls) +
+      '<div class="film-grid">' + studies.map(function (s) {
+        return '<figure class="film" data-kind="' + esc(s.kind) + '">' +
+          '<header><h3>' + esc(s.label) + '</h3>' +
+            '<button type="button" class="film-full" disabled>Full ' + (s.kind === "CT" ? "film" : "ECG") + '</button></header>' +
+          '<button type="button" class="film-crop" aria-label="Enlarge ' + esc(s.label) + '" disabled>' +
+            '<canvas width="' + s.crop[2] + '" height="' + s.crop[3] + '"></canvas>' + arrowSvg(s) + '</button>' +
+          '<p class="film-status" role="status">Opening image…</p>' +
+          '<figcaption hidden>' + esc(s.note) + '</figcaption></figure>';
+      }).join("") + '</div>' +
+      '<p class="film-source">Photos supplied for this record. Verify identifiers and dates on the original studies.</p>' +
+      '<dialog class="film-dialog" aria-labelledby="film-title">' +
+        '<div class="film-bar"><strong id="film-title"></strong>' +
+          '<button type="button" data-step="-1" aria-label="Zoom out">−</button>' +
+          '<button type="button" data-step="1" aria-label="Zoom in">+</button>' +
+          '<button type="button" class="film-close" aria-label="Close viewer" autofocus>×</button></div>' +
+        '<div class="film-scroll" tabindex="0"><div class="film-stage"></div></div></dialog></section>';
+  }
+
+  async function readFilm(s, key, id, files) {
+    var bytes = unpack(files[s.ref]);
+    var plain = new Uint8Array(await crypto.subtle.decrypt({
+      name: "AES-GCM", iv: bytes.subarray(0, 12),
+      additionalData: new TextEncoder().encode("preop/v1/" + id + "/film/" + s.ref)
+    }, key, bytes.subarray(12)));
+    try {
+      return await createImageBitmap(new Blob([plain], { type: "image/webp" }));
+    } finally {
+      plain.fill(0);
+    }
+  }
+
+  // The same source pixels back both views. The SVG arrow never covers the full film.
+  function paintFilm(canvas, bitmap, s, full) {
+    var rect = full ? [0, 0].concat(s.size) : s.crop;
+    canvas.width = rect[2];
+    canvas.height = rect[3];
+    var ctx = canvas.getContext("2d");
+    ctx.translate(-rect[0], -rect[1]);
+    if (s.rotation === 90) {
+      ctx.translate(bitmap.height, 0);
+      ctx.rotate(Math.PI / 2);
+    }
+    ctx.drawImage(bitmap, 0, 0);
+  }
+
+  function wireStudies(studies, key, id, files) {
+    var section = document.getElementById("sec-imaging");
+    var closed = false;
+    var bitmaps = [];
+    var dialog = section.querySelector("dialog");
+    var stage = dialog.querySelector(".film-stage");
+    var scroller = dialog.querySelector(".film-scroll");
+    var steps = dialog.querySelectorAll("[data-step]");
+    var toggle = section.querySelector(".film-toggle");
+    var level = 0;
+    if (toggle) toggle.onclick = function () {
+      var off = section.classList.toggle("arrows-off");
+      toggle.setAttribute("aria-pressed", String(!off));
+      toggle.textContent = off ? "Show arrows" : "Hide arrows";
+    };
+
+    function zoom(next) {
+      var x = (scroller.scrollLeft + scroller.clientWidth / 2) / scroller.scrollWidth;
+      var y = (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight;
+      level = Math.min(3, Math.max(0, next));
+      stage.dataset.zoom = level;
+      steps[0].disabled = level === 0;
+      steps[1].disabled = level === 3;
+      scroller.scrollLeft = x * scroller.scrollWidth - scroller.clientWidth / 2;
+      scroller.scrollTop = y * scroller.scrollHeight - scroller.clientHeight / 2;
+    }
+    steps.forEach(function (button) {
+      button.onclick = function () { zoom(level + Number(button.dataset.step)); };
+    });
+    dialog.querySelector(".film-close").onclick = function () { dialog.close(); };
+    function clearStage() {
+      var canvas = stage.querySelector("canvas");
+      if (canvas) canvas.width = 0;
+      stage.replaceChildren();
+    }
+    dialog.onclose = clearStage;
+    function showFilm(s, bitmap, full) {
+      var canvas = document.createElement("canvas");
+      paintFilm(canvas, bitmap, s, full);
+      stage.replaceChildren(canvas);
+      if (!full) stage.insertAdjacentHTML("beforeend", arrowSvg(s));
+      openView(s.label);
+    }
+    wireOverview(dialog, openView);
+    function openView(label) {
+      dialog.querySelector("strong").textContent = label;
+      stage.dataset.zoom = 0;
+      dialog.showModal();
+      scroller.scrollTo(0, 0);
+      zoom(0);
+    }
+
+    clearStudies = function () {
+      closed = true;
+      if (dialog.open) dialog.close();
+      clearStage();
+      bitmaps.forEach(function (image) { image.close(); });
+      section.querySelectorAll("canvas").forEach(function (c) { c.width = 0; });
+    };
+    section.querySelectorAll(".film").forEach(async function (tile, i) {
+      var s = studies[i], status = tile.querySelector(".film-status");
+      var crop = tile.querySelector(".film-crop"), full = tile.querySelector(".film-full");
+      try {
+        var bitmap = await readFilm(s, key, id, files);
+        if (closed || !section.isConnected) { bitmap.close(); return; }
+        if (bitmap.width !== s.size[s.rotation ? 1 : 0] || bitmap.height !== s.size[s.rotation ? 0 : 1]) {
+          bitmap.close();
+          throw new Error("Unexpected film dimensions");
+        }
+        bitmaps.push(bitmap);
+        paintFilm(crop.querySelector("canvas"), bitmap, s, false);
+        crop.onclick = function () { showFilm(s, bitmap, false); };
+        full.onclick = function () { showFilm(s, bitmap, true); };
+        crop.disabled = full.disabled = false;
+        tile.querySelector("figcaption").hidden = false;
+        status.hidden = true;
+      } catch (error) {
+        if (!closed) status.textContent = "Image unavailable or failed verification. Reopen the record to retry.";
+      }
+    });
+  }
+
   /** CXR and ECG, always last. An empty slot says so; a missing comment is never read as "normal". */
   var IMAGING = [
     { kind: "CXR", name: "Chest X-ray", expert: "radiologist" },
@@ -681,10 +993,12 @@
 
   var chipObserver = null;
   function route() {
+    if (clearStudies) { clearStudies(); clearStudies = null; }
     if (chipObserver) { chipObserver.disconnect(); chipObserver = null; }
     if (!V || !DATA || !Array.isArray(DATA.patients)) return renderLoadError();
     var m = /^#\/patient\/([^/?#]+)$/.exec(location.hash);
     var box = /^#\/private\/([A-F0-9]{8})$/.exec(location.hash);
+    if (embeddedCopy) return renderLocked(embeddedCopy.record.id);
     if (box) return renderLocked(box[1]);
     if (m) {
       var no;
@@ -721,6 +1035,14 @@
 
   // Patient data is downloaded fresh on every visit (a unique address each time), so a
   // corrected value is never hidden behind a copy the phone saved earlier.
+  var localCopy = document.getElementById("private-imaging");
+  if (localCopy) {
+    embeddedCopy = JSON.parse(localCopy.textContent);
+    window.PREOP = { center: "Private offline copy", patients: [] };
+    window.PREOP_LOCKED = [embeddedCopy.record];
+    start();
+    return;
+  }
   var lockedScript = document.createElement("script");
   lockedScript.async = false;
   lockedScript.src = "data/locked.js?v=" + Date.now();

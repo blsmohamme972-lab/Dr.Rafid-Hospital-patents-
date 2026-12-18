@@ -21,6 +21,7 @@ export function checkAll(data, { today } = {}) {
   const { errors } = V.validateAll(data, { today });
   const problems = [...errors];
   for (const p of data?.patients ?? []) {
+    if (p?.studies !== undefined || p?.overview !== undefined) problems.push("Private studies must stay inside an encrypted record.");
     if (p && typeof p.photo === "string" && p.photo !== "" && !existsSync(join(root, p.photo))) {
       problems.push(`Patient ${p.patientNo}: photo file "${p.photo}" does not exist.`);
     }

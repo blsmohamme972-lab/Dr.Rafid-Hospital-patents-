@@ -28,6 +28,31 @@
   function isStr(v) { return typeof v === "string"; }
   function isFilled(v) { return isStr(v) && v.trim() !== ""; }
 
+  // Private studies use pixel coordinates in the upright film, never arbitrary URLs.
+  function checkStudies(studies, add) {
+    if (!Array.isArray(studies) || !studies.length) return add("Missing study list.");
+    var seen = new Set();
+    function tuple(a, n) { return Array.isArray(a) && a.length === n && a.every(Number.isSafeInteger); }
+    studies.forEach(function (s) {
+      if (!s || !isStr(s.ref) || !/^[a-f0-9]{32}$/.test(s.ref) || seen.has(s.ref)) {
+        return add("Invalid or duplicate study reference.");
+      }
+      seen.add(s.ref);
+      if (["CT", "ECG"].indexOf(s.kind) < 0 || !isFilled(s.label) || !isFilled(s.note) ||
+          (s.rotation !== 0 && s.rotation !== 90)) add("Invalid study description.");
+      if (!tuple(s.size, 2) || !s.size.every(function (n) { return n > 0 && n <= 8192; }) ||
+          !tuple(s.crop, 4)) return add("Invalid study geometry.");
+      var x = s.crop[0], y = s.crop[1], w = s.crop[2], h = s.crop[3];
+      if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > s.size[0] || y + h > s.size[1]) {
+        add("Study crop outside film.");
+      }
+      function inside(a, b) { return x <= a && a < x + w && y <= b && b < y + h; }
+      var a = s.arrow;
+      if (a !== undefined && (!tuple(a, 4) || !inside(a[0], a[1]) || !inside(a[2], a[3]) ||
+          (a[0] === a[2] && a[1] === a[3]))) add("Invalid study arrow.");
+    });
+  }
+
   /** Parses a strict ISO date (YYYY-MM-DD) and rejects impossible dates like 2026-02-30. */
   function parseIsoDate(s) {
     if (!isStr(s)) return null;
@@ -219,6 +244,7 @@
       });
     }
 
+    if (p.studies !== undefined) checkStudies(p.studies, add);
     // CXR / ECG images. comment: null = no comment added (never a guessed reading).
     if (p.imaging !== undefined) {
       if (!Array.isArray(p.imaging)) add("imaging must be a list.");
