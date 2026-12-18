@@ -30,6 +30,14 @@ Patient data is downloaded fresh every time the app opens, so a phone never show
 
 Results are stored as text (`"7.80"`, `"12.0"`) so they appear exactly as printed in the report. Dates are shown as `03 Dec 2026` so they cannot be confused with the US format.
 
+## Private patient cards
+
+Open the **Private patient** card matching the public record label. Paste the access key into **Access key** and choose **Open record**. Use **Lock record** when done. Switching tabs or leaving the page also locks the view. The public search box can find the label, but has no access to the name or hospital number of a locked record.
+
+Only the encrypted entry goes in `data/locked.js`. Keep the key, original JSON, and source documents outside Git, URLs and CI. This protection applies only to locked entries. The existing records in `data/patients.js` are public. Anyone with the key can open its record, including copies in Git history.
+
+For maintenance, validate the patient together with the current roster locally before encryption. Each entry has a random eight-character uppercase hex ID, a fresh 12-byte IV (base64) and AES-256-GCM ciphertext followed by the 16-byte authentication tag (together in base64). The plaintext is one UTF-8 JSON patient. The additional authenticated data is UTF-8 `preop/v1/<id>`. Use a random 32-byte key encoded as unpadded base64url. CI checks envelope structure only. The browser authenticates the ciphertext and checks the decrypted record against the public roster before showing it.
+
 ## Adding a patient
 
 1. Optional: put the photo in `photos/`, named after the patient number, e.g. `photos/333859.jpg` (square, under 300 KB).

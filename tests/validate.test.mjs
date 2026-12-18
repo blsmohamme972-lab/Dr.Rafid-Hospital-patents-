@@ -1,5 +1,6 @@
 // Run with: node --test tests/validate.test.mjs
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { loadData, checkAll } from "../scripts/validate.mjs";
@@ -217,4 +218,23 @@ test("CXR / ECG: one of each, real date, existing image, comment text or null", 
   assert.match(all, /MRI: comment must be text, a list of points, or null/);
   assert.match(all, /MRI: note must be text when given/);
   assert.match(all, /ECG image "imaging\/missing\.jpg" does not exist/);
+});
+
+test("locked records contain only unique random labels, IVs and ciphertext", () => {
+  const raw = readFileSync(new URL("../data/locked.js", import.meta.url), "utf8");
+  const match = /^window\.PREOP_LOCKED = (\[[\s\S]*\]);\s*$/.exec(raw.replace(/^\/\/[^\n]*\n/, ""));
+  assert.ok(match);
+  const ids = new Set();
+  for (const box of JSON.parse(match[1])) {
+    assert.deepEqual(Object.keys(box).sort(), ["ciphertext", "id", "iv"]);
+    assert.match(box.id, /^[A-F0-9]{8}$/);
+    assert.ok(!ids.has(box.id));
+    ids.add(box.id);
+    for (const field of ["iv", "ciphertext"]) {
+      const bytes = Buffer.from(box[field], "base64");
+      assert.equal(bytes.toString("base64"), box[field]);
+      if (field === "iv") assert.equal(bytes.length, 12);
+      else assert.ok(bytes.length > 16);
+    }
+  }
 });

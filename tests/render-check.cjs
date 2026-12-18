@@ -23,6 +23,8 @@ function serve() {
 const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(root, "data/patients.js"), "utf8"), sandbox);
 const DATA = sandbox.window.PREOP;
+vm.runInNewContext(fs.readFileSync(path.join(root, "data/locked.js"), "utf8"), sandbox);
+const LOCKED = sandbox.window.PREOP_LOCKED;
 const plain = (s) => String(s).replace(/\*\*/g, "");
 const SUP = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9" };
 const unsup = (s) => String(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => SUP[c]);
@@ -52,7 +54,17 @@ const fail = (m) => { failures++; console.error("  ✗ " + m); };
     if (!/\/data\/patients\.js\?v=\d+$/.test(dataUrl)) fail(`${width}px: patient data was not requested with a fresh address (${dataUrl})`);
 
     const cards = await page.$$eval(".pcard", (els) => els.map((e) => e.getAttribute("href")));
-    if (cards.length !== DATA.patients.length) fail(`${width}px: ${cards.length} cards for ${DATA.patients.length} patients`);
+    if (cards.length !== DATA.patients.length + LOCKED.length) fail(`${width}px: incorrect number of patients`);
+    for (const box of LOCKED) {
+      const address = "#/private/" + box.id;
+      if (!cards.includes(address)) fail(`${width}px: missing private card`);
+      await page.goto(base + address);
+      await page.fill("#access-key", "invalid");
+      await page.click("#unlock button");
+      await page.waitForSelector("#unlock-error:not(:empty)");
+      if (await page.$(".hero") || await page.inputValue("#access-key")) fail("Invalid key did not fail closed");
+      if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) fail("Private form overflow");
+    }
 
     for (const p of DATA.patients) {
       await page.goto(base + "#/patient/" + p.patientNo, { waitUntil: "networkidle" });

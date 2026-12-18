@@ -47,6 +47,7 @@
     return '<svg class="ico ' + (cls || "") + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + path + "</svg>";
   }
   var I = {
+    lock: svg('<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14.5v2"/></g>'),
     back: svg('<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
     print: svg('<path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'),
     search: svg('<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
@@ -149,7 +150,7 @@
         "</div>" +
       "</header>" +
       '<main class="wrap">' +
-        '<div class="grid" id="grid">' + list.map(cardHtml).join("") + "</div>" +
+        '<div class="grid" id="grid">' + list.map(cardHtml).join("") + lockedRecords().map(lockedCard).join("") + "</div>" +
         '<p class="empty" id="empty" hidden>No patient matches your search.</p>' +
       "</main>" +
       footerHtml();
@@ -188,12 +189,107 @@
       : total + (total === 1 ? " patient" : " patients");
   }
 
+  /* ---------------- private records ---------------- */
+
+  // Only a random public label and an authenticated envelope go in the public site.
+  // The key is pasted locally. Never put a key, patient ID or name in this route.
+  function lockedRecords() {
+    return Array.isArray(window.PREOP_LOCKED) ? window.PREOP_LOCKED : [];
+  }
+
+  function lockedCard(box) {
+    return '<a class="pcard locked-card" href="#/private/' + esc(box.id) + '" data-search="private ' + esc(norm(box.id)) + '">' +
+      '<span class="pcard-photo lock-mark">' + I.lock + '</span>' +
+      '<span class="pcard-name">Private patient</span>' +
+      '<span class="pcard-no">' + esc(box.id) + '</span>' +
+      '<span class="pcard-meta">Access key required</span></a>';
+  }
+
+  function unpack(base64) {
+    return Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
+  }
+
+  async function decryptRecord(box, code) {
+    // A 32-byte unpadded base64url key has 43 characters and two unused low bits.
+    if (!/^[\w-]{42}[AEIMQUYcgkosw048]$/.test(code)) throw new Error("Invalid key");
+    var raw = unpack(code.replace(/-/g, "+").replace(/_/g, "/") + "=");
+    var key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    raw.fill(0);
+    var clear = await crypto.subtle.decrypt({
+      name: "AES-GCM", iv: unpack(box.iv),
+      additionalData: new TextEncoder().encode("preop/v1/" + box.id)
+    }, key, unpack(box.ciphertext));
+    return JSON.parse(new TextDecoder().decode(clear));
+  }
+
+  function renderLocked(id) {
+    var matches = lockedRecords().filter(function (box) { return box.id === id; });
+    if (matches.length !== 1) return renderNotFound(id);
+    document.title = "Private patient";
+    app.innerHTML =
+      '<main class="wrap access"><a class="access-back" href="#/">' + I.back + ' Patients</a>' +
+        '<section class="access-box" aria-labelledby="lock-title">' +
+          '<span class="lock-mark">' + I.lock + '</span>' +
+          '<h1 id="lock-title">Private patient</h1><p>Record ' + esc(id) + '</p>' +
+          '<form id="unlock" autocomplete="off">' +
+            '<label for="access-key">Access key</label>' +
+            '<input id="access-key" type="password" required dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="unlock-error">' +
+            '<p role="alert" id="unlock-error"></p>' +
+            '<button type="submit">Open record</button>' +
+          '</form>' +
+          '<p>This page checks the key locally. Leaving the page or switching tabs locks the record.</p>' +
+        '</section></main>';
+    window.scrollTo(0, 0);
+    var form = document.getElementById("unlock");
+    var input = document.getElementById("access-key");
+    var message = document.getElementById("unlock-error");
+    var button = form.querySelector("button");
+    if (!window.crypto || !window.crypto.subtle) {
+      message.textContent = "Open this page over HTTPS in a browser with Web Crypto support.";
+      button.disabled = input.disabled = true;
+    }
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (button.disabled) return;
+      button.disabled = true;
+      message.textContent = "";
+      var pending = decryptRecord(matches[0], input.value.trim());
+      input.value = "";
+      try {
+        var record = await pending;
+        if (!form.isConnected || document.hidden || location.hash !== "#/private/" + id) return;
+        var checks = V.validateAll({center: DATA.center, patients: patients().concat([record])}, CHECK_OPTS);
+        if (checks.byPatient[record.patientNo].length) {
+          message.textContent = "Data check failed. Verify the original report before using this record.";
+          return;
+        }
+        renderRecord(record, true);
+        document.getElementById("lock-record").addEventListener("click", relock);
+      } catch (error) {
+        message.textContent = "Could not open this record. Check the access key and try again.";
+        input.focus();
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  function relock() {
+    if (document.getElementById("lock-record") || document.getElementById("access-key")) route();
+  }
+  window.addEventListener("pagehide", relock);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) relock(); });
+
   /* ---------------- patient screen ---------------- */
 
   function renderPatient(no) {
     var p = findPatient(no);
     if (!p) return renderNotFound(no);
-    document.title = "Pre-operative Summary · " + p.patientNo;
+    renderRecord(p, false);
+  }
+
+  function renderRecord(p, locked) {
+    document.title = locked ? "Private patient" : "Pre-operative Summary · " + p.patientNo;
     var problems = problemsFor(p);
     var secs = Array.isArray(p.sections) ? p.sections : [];
     // Chips follow the report: a summary at the top and/or a conclusion at the end.
@@ -207,7 +303,8 @@
       '<header class="topbar">' +
         '<div class="wrap topbar-in">' +
           '<button class="icon-btn" id="back" type="button" aria-label="Back to patients">' + I.back + "</button>" +
-          '<div class="topbar-title">Pre-operative Summary</div>' +
+          (locked ? '<button id="lock-record" type="button">' + I.lock + ' Lock record</button>' :
+            '<div class="topbar-title">Pre-operative Summary</div>') +
           '<button class="icon-btn" id="print" type="button" aria-label="Print or save as PDF">' + I.print + "</button>" +
         "</div>" +
       "</header>" +
@@ -525,12 +622,12 @@
         }
       });
     };
-    var io = new IntersectionObserver(function (entries) {
+    chipObserver = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) { if (en.isIntersecting) setActive(en.target.id); });
     }, { rootMargin: "-130px 0px -65% 0px" });
     links.forEach(function (a) {
       var el = document.getElementById(a.getAttribute("data-target"));
-      if (el) io.observe(el);
+      if (el) chipObserver.observe(el);
     });
     if (firstId) setActive(firstId);
   }
@@ -582,9 +679,13 @@
     else location.hash = "#/";
   }
 
+  var chipObserver = null;
   function route() {
+    if (chipObserver) { chipObserver.disconnect(); chipObserver = null; }
     if (!V || !DATA || !Array.isArray(DATA.patients)) return renderLoadError();
     var m = /^#\/patient\/([^/?#]+)$/.exec(location.hash);
+    var box = /^#\/private\/([A-F0-9]{8})$/.exec(location.hash);
+    if (box) return renderLocked(box[1]);
     if (m) {
       var no;
       try { no = decodeURIComponent(m[1]); } catch (e) { no = m[1]; }
@@ -620,7 +721,12 @@
 
   // Patient data is downloaded fresh on every visit (a unique address each time), so a
   // corrected value is never hidden behind a copy the phone saved earlier.
+  var lockedScript = document.createElement("script");
+  lockedScript.async = false;
+  lockedScript.src = "data/locked.js?v=" + Date.now();
+  document.head.appendChild(lockedScript);
   var dataScript = document.createElement("script");
+  dataScript.async = false;
   dataScript.src = "data/patients.js?v=" + Date.now();
   dataScript.onload = start;
   dataScript.onerror = renderLoadError;
